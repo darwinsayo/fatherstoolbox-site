@@ -96,6 +96,34 @@ button.ghost{font:inherit;padding:.55rem 1.1rem;border-radius:3px;border:1px sol
 #copybox{display:none;margin-top:1rem}
 #copybox.open{display:block}
 #copybox textarea{min-height:16rem;overflow:auto;font-size:1.05rem}
+
+#report{display:none}
+@media print{
+  @page{margin:.8in .75in}
+  html,body{background:#fff !important}
+  body{font-size:11.5pt;line-height:1.45;color:#000}
+  .wrap{max-width:none;padding:0}
+  header.top,#gate,#app{display:none !important}
+  #report{display:block}
+  #report .rp-head{border-bottom:3px double #999;padding-bottom:.6rem;margin-bottom:1.1rem}
+  #report .rp-eyebrow{font-variant-caps:all-small-caps;letter-spacing:.14em;color:#8a1c16;margin:0;font-size:12pt}
+  #report h1{font-size:28pt;margin:0}
+  #report .rp-sub{font-style:italic;color:#444;margin:.2rem 0 0}
+  #report h2{font-size:17pt;font-weight:500;margin:1.3rem 0 .4rem;border-bottom:1px solid #bbb;padding-bottom:.15rem;break-after:avoid}
+  #report h2 .rp-num{font-style:italic;color:#8a1c16;margin-right:.5rem}
+  #report h3{font-size:14pt;font-weight:600;margin:1rem 0 .2rem;break-after:avoid}
+  #report .rp-q{font-weight:600;margin:.7rem 0 .1rem;break-after:avoid}
+  #report .rp-a{margin:0 0 .3rem;white-space:pre-wrap;break-inside:avoid-page}
+  #report .rp-none{font-style:italic;color:#555}
+  #report .rp-goal{font-style:italic;margin:0 0 .4rem;white-space:pre-wrap}
+  #report table{width:100%;border-collapse:collapse;margin:.3rem 0 .6rem}
+  #report th{font-variant-caps:all-small-caps;letter-spacing:.08em;text-align:left;font-weight:500;border-bottom:1px solid #777;padding:.2rem .4rem}
+  #report td{vertical-align:top;border-bottom:1px solid #ddd;padding:.3rem .4rem;white-space:pre-wrap}
+  #report tr{break-inside:avoid}
+  #report .rp-kv td:first-child{width:34%;font-weight:600}
+  #report .rp-sign{margin-top:2.2rem;display:flex;gap:2rem;break-inside:avoid}
+  #report .rp-sign div{flex:1;border-top:1px solid #000;padding-top:.2rem;font-size:10.5pt}
+}
 </style>
 </head>
 <body>
@@ -121,14 +149,16 @@ button.ghost{font:inherit;padding:.55rem 1.1rem;border-radius:3px;border:1px sol
     <nav class="parts" id="nav" aria-label="Worksheet parts"></nav>
     <main id="main"></main>
     <div class="actions">
-      <button class="primary" id="copyBtn" type="button">Copy all answers</button>
-      <span class="note">A clean text copy you can paste into an email.</span>
+      <button class="primary" id="printBtn" type="button">Print report</button>
+      <button class="ghost" id="copyBtn" type="button">Copy all answers</button>
+      <span class="note">Print a clean report, or copy the text to paste into an email.</span>
     </div>
     <div class="card" id="copybox">
       <p class="hint">Select all, copy, and paste into an email.</p>
       <textarea id="copytext" readonly></textarea>
     </div>
   </div>
+  <div id="report" aria-hidden="true"></div>
 </div>
 
 <script>
@@ -458,6 +488,68 @@ function plainText() {
   return out.join("\n");
 }
 
+
+
+function buildReport() {
+  const root = document.getElementById("report");
+  root.textContent = "";
+  const v = k => (state[k] || "").trim();
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  const head = el("div", "rp-head");
+  head.append(el("p", "rp-eyebrow", "St. Cecilia Parish"), el("h1", "", "Pastoral Plan"));
+  head.append(el("p", "rp-sub", "Working draft, printed " + new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })));
+  root.append(head);
+
+  PARTS.forEach(p => {
+    const sec = el("section", "rp-part");
+    const h2 = el("h2"); h2.append(el("span", "rp-num", p.num), document.createTextNode(p.title));
+    sec.append(h2);
+    let any = false;
+    p.blocks.forEach(blk => {
+      if (blk.kind === "grid") {
+        const rows = blk.fields.filter(f => v(f.k));
+        if (rows.length) {
+          any = true;
+          const t = el("table", "rp-kv");
+          rows.forEach(f => { const tr = el("tr"); tr.append(el("td", "", f.label), el("td", "", v(f.k))); t.append(tr); });
+          sec.append(t);
+        }
+      } else if (blk.kind === "goal") {
+        const n = blk.n;
+        const rows = [1, 2, 3].filter(r => ["obj", "steps", "lead", "due"].some(x => v("g" + n + "_r" + r + "_" + x)));
+        if (!v("g" + n + "_goal") && !rows.length) return;
+        any = true;
+        sec.append(el("h3", "", "Goal " + n + ": " + blk.name));
+        if (v("g" + n + "_goal")) sec.append(el("p", "rp-goal", v("g" + n + "_goal")));
+        if (rows.length) {
+          const t = el("table");
+          const thead = el("tr");
+          ["Objective", "Action steps", "Lead", "Target date"].forEach(x => thead.append(el("th", "", x)));
+          t.append(thead);
+          rows.forEach(r => {
+            const k = "g" + n + "_r" + r;
+            const tr = el("tr");
+            ["_obj", "_steps", "_lead", "_due"].forEach(x => tr.append(el("td", "", v(k + x))));
+            t.append(tr);
+          });
+          sec.append(t);
+        }
+      } else if (v(blk.k)) {
+        any = true;
+        sec.append(el("p", "rp-q", blk.label), el("p", "rp-a", v(blk.k)));
+      }
+    });
+    if (!any) sec.append(el("p", "rp-none", "Not yet answered."));
+    root.append(sec);
+  });
+
+  const sign = el("div", "rp-sign");
+  sign.append(el("div", "", "Approved by the pastor"), el("div", "", "Date"));
+  root.append(sign);
+}
+
+document.getElementById("printBtn").addEventListener("click", () => { buildReport(); window.print(); });
+window.addEventListener("beforeprint", buildReport);
 
 document.getElementById("copyBtn").addEventListener("click", async () => {
   const text = plainText();
