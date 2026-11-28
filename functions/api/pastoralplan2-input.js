@@ -79,6 +79,7 @@ export async function onRequestPost({ request, env }) {
   const role = String(body.role || "");
   if (!ROLES.has(role)) return json({ error: "Please choose who you are speaking for." }, 400);
   const name = clean(body.name, 100);
+  if (!name) return json({ error: "Please type your name." }, 400);
   const raw = Array.isArray(body.answers) ? body.answers.slice(0, 14) : [];
   const answers = raw
     .map((x) => ({ q: clean(x && x.q, 300), a: clean(x && x.a, 3000) }))

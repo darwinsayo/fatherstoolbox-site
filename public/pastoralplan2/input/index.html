@@ -53,7 +53,9 @@ button.primary[disabled]{opacity:.6;cursor:default}
   </header>
 
   <form id="form" class="card" novalidate>
-    <h2>Who are you speaking for?</h2>
+    <label class="q" for="name" style="margin-top:0">Your name</label>
+    <input id="name" type="text" autocomplete="name" maxlength="100" required>
+    <h2 style="margin-top:1.4rem">Who are you speaking for?</h2>
     <p class="hint">Choose the one that fits you best. You will then see a few questions meant for that role.</p>
     <label class="q" for="role">I am answering as</label>
     <select id="role">
@@ -71,9 +73,6 @@ button.primary[disabled]{opacity:.6;cursor:default}
     <div id="questions">
       <p class="who" id="who"></p>
       <div id="qlist"></div>
-      <label class="q" for="name">Your name <span style="font-weight:400;font-style:italic">(optional)</span></label>
-      <p class="hint">Leave it blank to answer anonymously.</p>
-      <input id="name" type="text" autocomplete="name" maxlength="100">
       <div class="hp" aria-hidden="true"><label>Website <input id="website" type="text" tabindex="-1" autocomplete="off"></label></div>
       <p class="err" id="err" role="alert"></p>
       <button class="primary" id="send" type="submit">Send my answers</button>
@@ -165,6 +164,7 @@ $("form").addEventListener("submit", async ev => {
   ev.preventDefault();
   const err = $("err");
   err.textContent = "";
+  if (!$("name").value.trim()) { err.textContent = "Please type your name at the top."; $("name").focus(); return; }
   if (!current) { err.textContent = "Please choose who you are speaking for."; return; }
   const answers = [...document.querySelectorAll("#qlist textarea")]
     .map(t => ({ q: t.dataset.q, a: t.value.trim() }))
@@ -191,7 +191,7 @@ $("form").addEventListener("submit", async ev => {
 $("again").addEventListener("click", () => {
   $("thanks").classList.remove("show");
   $("form").style.display = "";
-  $("role").value = ""; $("name").value = "";
+  $("role").value = "";
   render("");
   window.scrollTo(0, 0);
 });
