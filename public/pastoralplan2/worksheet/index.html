@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Pastoral Plan Worksheet | Father&rsquo;s Tool Box</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:"EB Garamond";src:url("/fonts/eb-garamond-latin-wght-normal.woff2") format("woff2");font-weight:400 800;font-style:normal;font-display:swap}
+@font-face{font-family:"EB Garamond";src:url("/fonts/eb-garamond-latin-wght-italic.woff2") format("woff2");font-weight:400 800;font-style:italic;font-display:swap}
+:root{
+  /* Layout idea: a missal-style worksheet on limestone, one column, sticky part tabs, lapis for the hand, vermilion for rubrics. Matches the rest of Father's Tool Box. */
+  --stone:#ebe7de; --stone-deep:#dfd9cc; --vellum:#f8f5ee; --ink:#231f1c; --ink-soft:#544b43;
+  --lapis:#1e3a6e; --lapis-deep:#152a52; --rubric:#b3261e; --gold:#b8913a; --good:#2f6b3f;
+  --serif:"EB Garamond",Garamond,"Times New Roman",serif;
+  color-scheme: light;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--stone);color:var(--ink);font-family:var(--serif);font-size:1.25rem;line-height:1.55;font-variant-numeric:oldstyle-nums}
+.wrap{max-width:860px;margin:0 auto;padding:0 20px 80px}
+header.top{padding:clamp(2rem,6vw,3.5rem) 0 1.5rem;border-bottom:3px double var(--stone-deep)}
+.eyebrow{font-variant-caps:all-small-caps;letter-spacing:.14em;color:var(--rubric);font-weight:500;margin:0 0 .3rem;font-size:1.15rem}
+h1{font-weight:500;font-size:clamp(2.2rem,6vw,3.4rem);line-height:1.05;margin:0 0 .6rem;text-wrap:balance}
+.lede{max-width:34em;color:var(--ink-soft);margin:0;font-style:italic}
+
+#gate{max-width:480px;margin:2.5rem auto;background:var(--vellum);border:1px solid var(--stone-deep);border-top:3px solid var(--gold);border-radius:3px;padding:1.5rem}
+#gate h2{font-size:1.7rem;margin:0 0 .3rem}
+#gate p{color:var(--ink-soft);margin:0 0 1rem}
+#gate .err{color:var(--rubric);font-style:italic;margin:.6rem 0 0;min-height:1.4em}
+#app{display:none}
+
+nav.parts{position:sticky;top:0;z-index:5;background:var(--stone);border-bottom:1px solid var(--stone-deep);padding:.6rem 0;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+nav.parts button.tab{font:inherit;font-size:1.05rem;padding:.3rem .9rem;border-radius:999px;border:1px solid var(--stone-deep);background:var(--vellum);color:var(--ink);cursor:pointer}
+nav.parts button.tab:hover{border-color:var(--lapis);color:var(--lapis)}
+nav.parts .spacer{flex:1}
+.status{font-size:1rem;color:var(--ink-soft);display:inline-flex;align-items:center;gap:.4rem}
+.status::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ink-soft)}
+.status.saved::before{background:var(--good)}
+.status.saving::before{background:var(--lapis)}
+.status.err{color:var(--rubric)}
+.progress{font-size:1rem;color:var(--ink-soft)}
+
+
+.chooser{background:var(--vellum);border:1px solid var(--stone-deep);border-top:3px solid var(--gold);border-radius:3px;padding:1.2rem 1.3rem 1.4rem;margin-top:1.6rem}
+.chooser h2{font-size:clamp(1.7rem,4vw,2.2rem);margin:0 0 .2rem}
+.choose-label{font-variant-caps:all-small-caps;letter-spacing:.12em;color:var(--rubric);margin:1.1rem 0 .5rem;font-size:1.1rem}
+.choose-label .count{color:var(--ink-soft);letter-spacing:.06em}
+.choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.7rem}
+.choice{font:inherit;text-align:left;display:flex;flex-direction:column;gap:.15rem;padding:.8rem .95rem;border:1.5px solid var(--stone-deep);border-radius:3px;background:#fff;color:var(--ink);cursor:pointer;position:relative}
+.choice:hover{border-color:var(--lapis)}
+.choice .c-title{font-weight:600}
+.choice .c-desc{font-size:1rem;color:var(--ink-soft);line-height:1.3}
+.choice.on{background:var(--lapis);border-color:var(--lapis);color:var(--vellum)}
+.choice.on .c-desc{color:#d4dcec}
+.choice.on::after{content:"Chosen";position:absolute;top:.5rem;right:.7rem;font-variant-caps:all-small-caps;letter-spacing:.12em;font-size:.95rem;color:var(--vellum)}
+.choice.full{opacity:.5}
+.choice .kept{font-size:.95rem;font-style:italic;color:var(--rubric)}
+.choose-note{min-height:1.4em;margin:.8rem 0 0;color:var(--rubric);font-style:italic}
+[hidden]{display:none !important}
+details.sec{background:var(--vellum);border:1px solid var(--stone-deep);border-left:4px solid var(--stone-deep);border-radius:3px;margin-top:.9rem;scroll-margin-top:4.2rem;box-shadow:0 18px 40px -34px rgba(35,31,28,.45)}
+details.sec[data-state="done"]{border-left-color:var(--good)}
+details.sec[data-state="revisit"]{border-left-color:var(--rubric);background:#f7e9e5}
+details.sec[open]{border-left-color:var(--lapis)}
+details.sec summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.2rem}
+details.sec summary::-webkit-details-marker{display:none}
+details.sec summary::before{content:"";flex:none;width:.6rem;height:.6rem;border-right:2px solid var(--ink-soft);border-bottom:2px solid var(--ink-soft);transform:rotate(-45deg);transition:transform .15s;margin-right:.2rem}
+details.sec[open]>summary::before{transform:rotate(45deg)}
+@media (prefers-reduced-motion:reduce){details.sec summary::before{transition:none}}
+.sum-l{display:flex;align-items:baseline;gap:.8rem;flex:1;min-width:0;flex-wrap:wrap}
+.part-num{font-style:italic;font-size:1.25rem;color:var(--rubric);white-space:nowrap}
+.sum-title{font-weight:500;font-size:clamp(1.5rem,4vw,2rem);line-height:1.1}
+.sum-tag{font-variant-caps:all-small-caps;letter-spacing:.14em;color:var(--rubric);font-size:1.05rem}
+.badge{flex:none;font-size:1rem;color:var(--ink-soft);border:1px solid var(--stone-deep);border-radius:999px;padding:.1rem .8rem;white-space:nowrap}
+details.sec[data-state="done"] .badge{color:var(--good);border-color:var(--good)}
+details.sec[data-state="revisit"] .badge{background:var(--rubric);border-color:var(--rubric);color:#fff;font-weight:600}
+.sec-body{padding:0 1.2rem 1.2rem}
+.sec-body .sec{box-shadow:none;background:#fcfaf5}
+.sec-body .sec[data-state="revisit"]{background:#f7e9e5}
+.sec-body .sec[open]{background:#fcfaf5}
+.sec-body .sec .sum-title{font-size:1.45rem}
+.skip>label.q::after{content:" (still open)";font-weight:400;font-style:italic;color:var(--rubric);font-size:.95rem}
+.skip>input,.skip>textarea{border-left:3px solid var(--rubric)}
+nav.parts button.tab.flag{border-color:var(--rubric);color:var(--rubric);font-weight:600}
+nav.parts button.tab.flag::after{content:"";display:inline-block;width:.5rem;height:.5rem;border-radius:50%;background:var(--rubric);margin-left:.45rem;vertical-align:middle}
+.intro{color:var(--ink-soft);max-width:34em;margin:0 0 1.2rem;font-style:italic}
+.hint-bar{margin:1.2rem 0 0;color:var(--ink-soft);font-style:italic;max-width:34em}
+.card{background:var(--vellum);border:1px solid var(--stone-deep);border-radius:3px;padding:1.1rem 1.3rem;margin-bottom:1rem;box-shadow:0 18px 40px -34px rgba(35,31,28,.45)}
+label.q{display:block;font-weight:600;margin-bottom:.2rem}
+.hint{font-size:1.02rem;color:var(--ink-soft);margin:0 0 .5rem;font-style:italic}
+textarea,input[type="text"],input[type="password"]{width:100%;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--stone-deep);border-radius:3px;padding:.55rem .75rem}
+textarea{resize:none;min-height:5rem;overflow:hidden;line-height:1.5}
+textarea:focus,input:focus,button:focus-visible{outline:2px solid var(--lapis);outline-offset:1px;border-color:var(--lapis)}
+::placeholder{color:#8a8176}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem 1.2rem}
+@media (max-width:620px){.grid2{grid-template-columns:1fr}}
+.grid2 .full{grid-column:1/-1}
+.grid2 label.q{font-size:1.05rem}
+.row{border-top:1px dashed var(--stone-deep);padding-top:.9rem;margin-top:.9rem}
+.row .rown{font-variant-caps:all-small-caps;letter-spacing:.1em;color:var(--ink-soft);margin-bottom:.4rem}
+.row .rg{display:grid;grid-template-columns:1fr 1fr;gap:.7rem 1rem}
+.row .rg .full{grid-column:1/-1}
+@media (max-width:620px){.row .rg{grid-template-columns:1fr}}
+.row label.q{font-size:1rem;font-weight:500}
+.row textarea{min-height:3.8rem}
+.actions{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center;margin-top:2rem;padding-top:1.4rem;border-top:3px double var(--stone-deep)}
+button.primary{font:inherit;font-weight:600;padding:.6rem 1.3rem;border-radius:3px;border:0;background:var(--lapis);color:var(--vellum);cursor:pointer}
+button.primary:hover{background:var(--lapis-deep)}
+button.ghost{font:inherit;padding:.55rem 1.1rem;border-radius:3px;border:1px solid var(--stone-deep);background:var(--vellum);color:var(--ink);cursor:pointer}
+.note{font-size:1.02rem;color:var(--ink-soft);font-style:italic}
+#copybox{display:none;margin-top:1rem}
+#copybox.open{display:block}
+#copybox textarea{min-height:16rem;overflow:auto;font-size:1.05rem}
+
+#report{display:none}
+@media print{
+  @page{margin:.8in .75in}
+  html,body{background:#fff !important}
+  body{font-size:11.5pt;line-height:1.45;color:#000}
+  .wrap{max-width:none;padding:0}
+  header.top,#gate,#app{display:none !important}
+  #report{display:block}
+  #report .rp-head{border-bottom:3px double #999;padding-bottom:.6rem;margin-bottom:1.1rem}
+  #report .rp-eyebrow{font-variant-caps:all-small-caps;letter-spacing:.14em;color:#8a1c16;margin:0;font-size:12pt}
+  #report h1{font-size:28pt;margin:0}
+  #report .rp-sub{font-style:italic;color:#444;margin:.2rem 0 0}
+  #report h2{font-size:17pt;font-weight:500;margin:1.3rem 0 .4rem;border-bottom:1px solid #bbb;padding-bottom:.15rem;break-after:avoid}
+  #report h2 .rp-num{font-style:italic;color:#8a1c16;margin-right:.5rem}
+  #report h3{font-size:14pt;font-weight:600;margin:1rem 0 .2rem;break-after:avoid}
+  #report .rp-q{font-weight:600;margin:.7rem 0 .1rem;break-after:avoid}
+  #report .rp-a{margin:0 0 .3rem;white-space:pre-wrap;break-inside:avoid-page}
+  #report .rp-none{font-style:italic;color:#555}
+  #report .rp-goal{font-style:italic;margin:0 0 .4rem;white-space:pre-wrap}
+  #report table{width:100%;border-collapse:collapse;margin:.3rem 0 .6rem}
+  #report th{font-variant-caps:all-small-caps;letter-spacing:.08em;text-align:left;font-weight:500;border-bottom:1px solid #777;padding:.2rem .4rem}
+  #report td{vertical-align:top;border-bottom:1px solid #ddd;padding:.3rem .4rem;white-space:pre-wrap}
+  #report tr{break-inside:avoid}
+  #report .rp-kv td:first-child{width:34%;font-weight:600}
+  #report .rp-sign{margin-top:2.2rem;display:flex;gap:2rem;break-inside:avoid}
+  #report .rp-sign div{flex:1;border-top:1px solid #000;padding-top:.2rem;font-size:10.5pt}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <p class="eyebrow"><a href="/pastoralplan2/" style="color:inherit">&larr; Dashboard</a> &middot; St. Cecilia Parish</p>
+    <h1>Pastoral Plan Worksheet</h1>
+    <p class="lede">Answer in your own words and skip anything you are not ready for. Your answers save as you type, so you can leave and come back.</p>
+  </header>
+
+  <div id="gate">
+    <h2>Enter the password</h2>
+    <p>This worksheet is private. Type the password you were given.</p>
+    <form id="gateForm">
+      <label class="q" for="pw">Password</label>
+      <input id="pw" type="password" autocomplete="current-password">
+      <p class="err" id="gateErr" role="alert"></p>
+      <button class="primary" type="submit">Open the worksheet</button>
+    </form>
+  </div>
+
+  <div id="app">
+    <nav class="parts" id="nav" aria-label="Worksheet parts"></nav>
+    <main id="main"></main>
+    <div class="actions">
+      <button class="primary" id="printBtn" type="button">Print report</button>
+      <button class="ghost" id="copyBtn" type="button">Copy all answers</button>
+      <a class="ghost" href="/pastoralplan2/responses/" style="text-decoration:none;display:inline-block;padding:.55rem 1.1rem;border:1px solid var(--stone-deep);border-radius:3px;background:var(--vellum);color:var(--ink)">See what others said</a>
+      <span class="note">Print a clean report, or copy the text to paste into an email.</span>
+    </div>
+    <div class="card" id="copybox">
+      <p class="hint">Select all, copy, and paste into an email.</p>
+      <textarea id="copytext" readonly></textarea>
+    </div>
+  </div>
+  <div id="report" aria-hidden="true"></div>
+</div>
+
+<script src="/pastoralplan2/parts.js?v=2026112801"></script>
+<script>
+const state = {};
+const els = {};
+const allKeys = [];
+const API = "/api/pastoralplan2";
+const PW_KEY = "pastoralplan2-pw";
+let pw = "", dirtyKeys = new Set(), saving = false, timer = null, built = false, poller = null;
+
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in (attrs || {})) {
+    if (k === "class") e.className = attrs[k];
+    else if (k === "text") e.textContent = attrs[k];
+    else e.setAttribute(k, attrs[k]);
+  }
+  kids.forEach(c => c && e.append(c));
+  return e;
+}
+function fit(el) { if (el.tagName === "TEXTAREA") { el.style.height = "auto"; el.style.height = (el.scrollHeight + 2) + "px"; } }
+
+const wraps = {};
+const sections = [];
+const VIS_KEY = "pastoralplan2-visited";
+const visited = new Set();
+try { JSON.parse(localStorage.getItem(VIS_KEY) || "[]").forEach(x => visited.add(x)); } catch (e) {}
+function saveVisited() { try { localStorage.setItem(VIS_KEY, JSON.stringify(Array.from(visited))); } catch (e) {} }
+let groups = [];
+let booting = true;
+setTimeout(() => { booting = false; }, 500);
+
+function makeField(f, opts) {
+  opts = opts || {};
+  allKeys.push(f.k);
+  groups.forEach(g => g.push(f.k));
+  const id = "f_" + f.k;
+  const wrap = h("div", { class: opts.full ? "full" : "" });
+  wrap.append(h("label", { class: "q", for: id, text: f.label }));
+  if (f.hint) wrap.append(h("p", { class: "hint", text: f.hint }));
+  const area = f.area || f.rows || opts.area;
+  const input = area
+    ? h("textarea", { id: id, rows: String(f.rows || 2), placeholder: f.ph || "" })
+    : h("input", { id: id, type: "text", placeholder: f.ph || "" });
+  input.dataset.key = f.k;
+  input.addEventListener("input", () => { fit(input); setVal(f.k, input.value); });
+  els[f.k] = input;
+  wraps[f.k] = wrap;
+  wrap.append(input);
+  return wrap;
+}
+
+function makeSection(opts) {
+  const det = h("details", { class: "sec", id: opts.id });
+  const left = h("span", { class: "sum-l" });
+  if (opts.num) left.append(h("span", { class: "part-num", text: opts.num }));
+  if (opts.tag) left.append(h("span", { class: "sum-tag", text: opts.tag }));
+  left.append(h("span", { class: "sum-title", text: opts.title }));
+  const badge = h("span", { class: "badge" });
+  det.append(h("summary", {}, left, badge));
+  const body = h("div", { class: "sec-body" });
+  det.append(body);
+  const sec = { id: opts.id, det, badge, body, keys: [], required: [], leaf: !!opts.leaf, tab: null, top: !!opts.top, next: null, children: [], auto: false, kind: opts.kind || (opts.top ? "part" : "goal") };
+  const prev = sections.filter(o => o.kind === sec.kind).pop();
+  if (prev) prev.next = sec;
+  sections.push(sec);
+  det.addEventListener("toggle", () => {
+    if (!det.open) {
+      visited.add(sec.id); saveVisited();
+      if (sec.auto) sec.auto = false;               // closed by opening another part, nothing more to do
+      else if (!booting && sec.next) sec.next.det.open = true;  // closed by hand: open the next one
+    }
+    else if (sec.top) {
+      sections.forEach(o => { if (o.top && o !== sec && o.det.open) { o.auto = true; o.det.open = false; } });
+      if (!booting) setTimeout(() => det.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    }
+    refresh();
+  });
+  return sec;
+}
+
+function build() {
+  const nav = document.getElementById("nav");
+  const main = document.getElementById("main");
+  PARTS.forEach((p, idx) => {
+    const sec = makeSection({ id: p.id, num: p.num, title: p.title, top: true, leaf: !p.blocks.some(b => b.kind === "goal") });
+    const b = h("button", { class: "tab", type: "button", text: p.num + ": " + p.title });
+    b.addEventListener("click", () => { sec.det.open = true; sec.det.scrollIntoView({ behavior: "smooth", block: "start" }); });
+    nav.append(b);
+    sec.tab = b;
+    sec.body.append(h("p", { class: "intro", text: p.intro }));
+
+    const partKeys = sec.keys;
+    p.blocks.forEach(blk => {
+      if (blk.kind === "grid") {
+        groups = [partKeys];
+        const card = h("div", { class: "card" });
+        const g = h("div", { class: "grid2" });
+        blk.fields.forEach(f => g.append(makeField(f, { full: f.full })));
+        card.append(g); sec.body.append(card);
+      } else if (blk.kind === "goal") {
+        const gs = makeSection({ id: "goal" + blk.n, tag: "Goal " + blk.n, title: blk.name, leaf: true });
+        groups = [partKeys, gs.keys];
+        gs.body.append(makeField({ k: "g" + blk.n + "_goal", label: "Our goal in a sentence", hint: blk.hint, ph: "Write the goal in your own words", area: true }));
+        for (let r = 1; r <= 3; r++) {
+          const row = h("div", { class: "row" });
+          row.append(h("div", { class: "rown", text: "Objective " + r }));
+          const rg = h("div", { class: "rg" });
+          const k = "g" + blk.n + "_r" + r;
+          rg.append(makeField({ k: k + "_obj", label: "Objective", ph: "For example: " + blk.ph[r - 1] }, { full: true }));
+          rg.append(makeField({ k: k + "_steps", label: "Action steps", ph: "What will be done", area: true }, { full: true }));
+          rg.append(makeField({ k: k + "_lead", label: "Who leads it", ph: "Name or role" }));
+          rg.append(makeField({ k: k + "_due", label: "Target date", ph: "Month and year" }));
+          row.append(rg); gs.body.append(row);
+        }
+        // A goal counts as finished once it has a sentence and a first objective.
+        gs.required = ["g" + blk.n + "_goal", "g" + blk.n + "_r1_obj"];
+        sec.required = sec.required.concat(gs.required);
+        sec.children.push(gs);
+        sec.body.append(gs.det);
+      } else {
+        groups = [partKeys];
+        const card = h("div", { class: "card" });
+        card.append(makeField(blk));
+        sec.body.append(card);
+      }
+    });
+    groups = [];
+    if (!sec.required.length) sec.required = sec.keys.slice();
+    main.append(sec.det);
+  });
+  const sp = h("span", { class: "spacer" });
+  const prog = h("span", { class: "progress", id: "progress" });
+  const st = h("span", { class: "status", id: "status", text: "Loading" });
+  nav.append(sp, prog, st);
+}
+
+function filledIn(k) { return (state[k] || "").trim().length > 0; }
+
+function refresh() {
+  sections.forEach(sec => {
+    if (sec.det.hidden) return;
+    if (sec.children.length) sec.required = sec.children.filter(c => !c.det.hidden).reduce((a, c) => a.concat(c.required), []);
+    const total = sec.required.length;
+    const filled = sec.required.filter(filledIn).length;
+    const left = total - filled;
+    const anyText = sec.keys.some(filledIn);
+    const open = sec.det.open;
+    let st, text;
+    if (left === 0) { st = "done"; text = "Done"; }
+    else if (!open && visited.has(sec.id)) { st = "revisit"; text = left + (left === 1 ? " item left, come back" : " items left, come back"); }
+    else if (!anyText && !visited.has(sec.id)) { st = "new"; text = "Not started"; }
+    else { st = "partial"; text = filled + " of " + total + " answered"; }
+    sec.det.dataset.state = st;
+    sec.badge.textContent = text;
+    if (sec.tab) sec.tab.classList.toggle("flag", st === "revisit");
+    if (sec.leaf) {
+      const flagged = visited.has(sec.id);
+      sec.required.forEach(k => { if (wraps[k]) wraps[k].classList.toggle("skip", flagged && !filledIn(k)); });
+    }
+  });
+}
+
+
+const CHOICES = [
+  { key: "sel_p1", id: "p1", kind: "part", title: "In your own words", desc: "Your hopes, worries, and vision for the parish." },
+  { key: "sel_p2", id: "p2", kind: "part", title: "The parish today", desc: "Mission, vision, and a snapshot of the numbers." },
+  { key: "sel_p4", id: "p4", kind: "part", title: "Measures and review", desc: "How we will know it is working, and when we look again." }
+];
+PARTS.forEach(p => p.blocks.forEach(b => { if (b.kind === "goal") CHOICES.push({ key: "sel_goal" + b.n, id: "goal" + b.n, kind: "goal", title: b.name, desc: b.hint }); }));
+const MAX_GOALS = 3;
+const cards = {};
+function isSel(key) { return state[key] === "1"; }
+function goalsPicked() { return CHOICES.filter(c => c.kind === "goal" && isSel(c.key)).length; }
+function secById(id) { return sections.find(x => x.id === id); }
+function hasAnswers(sec) { return sec.keys.some(k => (state[k] || "").trim()); }
+
+function applySelection() {
+  CHOICES.forEach(c => {
+    const sec = secById(c.id);
+    if (sec) { sec.det.hidden = !isSel(c.key); if (sec.tab) sec.tab.hidden = !isSel(c.key); }
+    const btn = cards[c.key];
+    if (!btn) return;
+    const on = isSel(c.key);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    const full = c.kind === "goal" && !on && goalsPicked() >= MAX_GOALS;
+    btn.classList.toggle("on", on);
+    btn.classList.toggle("full", full);
+    btn.querySelector(".kept").hidden = !(sec && !on && hasAnswers(sec));
+  });
+  const p3 = secById("p3");
+  if (p3) {
+    const any = goalsPicked() > 0;
+    p3.det.hidden = !any;
+    if (p3.tab) p3.tab.hidden = !any;
+  }
+  const n = goalsPicked();
+  const cnt = document.getElementById("goalCount");
+  if (cnt) cnt.textContent = n + " of " + MAX_GOALS + " chosen";
+}
+
+function visibleKeys() {
+  const out = [];
+  sections.forEach(sec => {
+    if (!sec.top || sec.det.hidden) return;
+    if (sec.children.length) sec.children.filter(c => !c.det.hidden).forEach(c => c.keys.forEach(k => out.push(k)));
+    else sec.keys.forEach(k => out.push(k));
+  });
+  return out;
+}
+
+function choose(c) {
+  const note = document.getElementById("chooseNote");
+  note.textContent = "";
+  const on = isSel(c.key);
+  if (!on && c.kind === "goal" && goalsPicked() >= MAX_GOALS) {
+    note.textContent = "Three is the limit. Tap one you have chosen to put it back, then pick this one.";
+    return;
+  }
+  setVal(c.key, on ? "0" : "1");
+  if (!on) {
+    const sec = secById(c.id);
+    if (c.kind === "goal") { const p3 = secById("p3"); p3.det.open = true; sections.forEach(o => { if (o.kind === "goal" && o !== sec) { o.auto = false; o.det.open = false; } }); }
+    sec.det.open = true;
+    setTimeout(() => sec.det.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+  }
+}
+
+function buildChooser() {
+  const main = document.getElementById("main");
+  const box = h("section", { class: "chooser", id: "chooser" });
+  box.append(h("h2", { text: "Where would you like to start?" }));
+  box.append(h("p", { class: "intro", text: "Tap what you want to work on. Only those sections will appear. You can change your mind at any time, and nothing you have written is ever deleted." }));
+  const mk = c => {
+    const b = h("button", { class: "choice", type: "button", "aria-pressed": "false" });
+    b.append(h("span", { class: "c-title", text: c.title }), h("span", { class: "c-desc", text: c.desc }));
+    const kept = h("span", { class: "kept", text: "has answers" }); kept.hidden = true;
+    b.append(kept);
+    b.addEventListener("click", () => choose(c));
+    cards[c.key] = b;
+    return b;
+  };
+  box.append(h("p", { class: "choose-label", text: "Your words and the parish snapshot" }));
+  const g1 = h("div", { class: "choices" });
+  CHOICES.filter(c => c.kind === "part").forEach(c => g1.append(mk(c)));
+  box.append(g1);
+  const lab = h("p", { class: "choose-label" });
+  lab.append(document.createTextNode("Priority areas for the plan. Choose up to three. "), h("span", { id: "goalCount", class: "count" }));
+  box.append(lab);
+  const g2 = h("div", { class: "choices" });
+  CHOICES.filter(c => c.kind === "goal").forEach(c => g2.append(mk(c)));
+  box.append(g2);
+  box.append(h("p", { class: "choose-note", id: "chooseNote", role: "status" }));
+  main.prepend(box);
+}
+
+function setStatus(kind, text) {
+  const s = document.getElementById("status");
+  if (!s) return;
+  s.className = "status " + (kind || "");
+  s.textContent = text;
+}
+function updateProgress() {
+  const el = document.getElementById("progress");
+  if (!el) return;
+  applySelection();
+  const keys = visibleKeys();
+  const filled = keys.filter(k => (state[k] || "").trim()).length;
+  el.textContent = keys.length ? filled + " of " + keys.length + " filled" : "";
+  refresh();
+}
+
+function setVal(k, v) {
+  state[k] = v;
+  dirtyKeys.add(k);
+  updateProgress();
+  setStatus("saving", "Saving");
+  clearTimeout(timer);
+  timer = setTimeout(flush, 900);
+}
+
+function api(opts) {
+  opts = opts || {};
+  opts.headers = Object.assign({ "x-admin-password": pw }, opts.headers || {});
+  opts.cache = "no-store";
+  return fetch(API, opts);
+}
+
+async function flush() {
+  if (saving) { timer = setTimeout(flush, 400); return; }
+  if (!dirtyKeys.size) return;
+  saving = true;
+  const keys = Array.from(dirtyKeys);
+  const changes = {};
+  keys.forEach(k => { changes[k] = state[k] || ""; });
+  try {
+    const r = await api({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ changes }) });
+    if (!r.ok) throw new Error(String(r.status));
+    keys.forEach(k => { if ((state[k] || "") === changes[k]) dirtyKeys.delete(k); });
+    setStatus(dirtyKeys.size ? "saving" : "saved", dirtyKeys.size ? "Saving" : "Saved");
+  } catch (e) {
+    setStatus("err", "Could not save. Trying again.");
+    timer = setTimeout(flush, 4000);
+  }
+  saving = false;
+  if (dirtyKeys.size && !timer) timer = setTimeout(flush, 900);
+}
+
+function applyData(data, force) {
+  Object.keys(data || {}).forEach(k => {
+    if (k.indexOf("sel_") === 0) { if (typeof data[k] === "string" && (force || !dirtyKeys.has(k))) state[k] = data[k]; return; }
+    const el = els[k];
+    if (!el || typeof data[k] !== "string") return;
+    if (!force && (document.activeElement === el || dirtyKeys.has(k))) return;
+    if (el.value !== data[k]) { el.value = data[k]; state[k] = data[k]; fit(el); }
+  });
+  updateProgress();
+}
+
+async function pull(force) {
+  const r = await api();
+  if (r.status === 401 || r.status === 503) { const j = await r.json().catch(() => ({})); const err = new Error(j.error || "Could not open."); err.auth = true; throw err; }
+  if (!r.ok) throw new Error("Could not load.");
+  const j = await r.json();
+  applyData(j.data || {}, force);
+}
+
+async function openWorksheet(password) {
+  pw = password;
+  await pull(true);
+  try { localStorage.setItem(PW_KEY, pw); } catch (e) {}
+  document.getElementById("gate").style.display = "none";
+  document.getElementById("app").style.display = "block";
+  setStatus("saved", "Saved");
+  applySelection();
+  if (!sections.some(x => x.top && !x.det.hidden && x.det.open)) { const first = sections.find(x => x.top && !x.det.hidden); if (first) first.det.open = true; }
+  clearInterval(poller);
+  poller = setInterval(() => { if (!dirtyKeys.size && !saving) pull(false).catch(() => {}); }, 30000);
+}
+
+function plainText() {
+  const out = ["ST. CECILIA PASTORAL PLAN WORKSHEET", ""];
+  const v = k => (state[k] || "").trim();
+  PARTS.forEach(p => {
+    const psec = secById(p.id);
+    if (psec && psec.det.hidden && !hasAnswers(psec)) return;
+    out.push(p.num.toUpperCase() + ": " + p.title.toUpperCase(), "");
+    p.blocks.forEach(blk => {
+      if (blk.kind === "grid") {
+        blk.fields.forEach(f => { if (v(f.k)) out.push(f.label, v(f.k), ""); });
+      } else if (blk.kind === "goal") {
+        const any = ["goal"].concat([1,2,3].flatMap(r => ["obj","steps","lead","due"].map(x => "r" + r + "_" + x))).some(s => v("g" + blk.n + "_" + s));
+        if (!any) return;
+        out.push("Goal " + blk.n + ": " + blk.name);
+        if (v("g" + blk.n + "_goal")) out.push(v("g" + blk.n + "_goal"));
+        [1,2,3].forEach(r => {
+          const k = "g" + blk.n + "_r" + r;
+          if (v(k + "_obj") || v(k + "_steps") || v(k + "_lead") || v(k + "_due")) {
+            out.push("  Objective " + r + ": " + v(k + "_obj"));
+            if (v(k + "_steps")) out.push("  Steps: " + v(k + "_steps"));
+            if (v(k + "_lead")) out.push("  Lead: " + v(k + "_lead"));
+            if (v(k + "_due")) out.push("  Target date: " + v(k + "_due"));
+          }
+        });
+        out.push("");
+      } else if (v(blk.k)) {
+        out.push(blk.label, v(blk.k), "");
+      }
+    });
+  });
+  return out.join("\n");
+}
+
+
+
+function buildReport() {
+  const root = document.getElementById("report");
+  root.textContent = "";
+  const v = k => (state[k] || "").trim();
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  const head = el("div", "rp-head");
+  head.append(el("p", "rp-eyebrow", "St. Cecilia Parish"), el("h1", "", "Pastoral Plan"));
+  head.append(el("p", "rp-sub", "Working draft, printed " + new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })));
+  root.append(head);
+
+  PARTS.forEach(p => {
+    const psec = secById(p.id);
+    if (psec && psec.det.hidden && !hasAnswers(psec)) return;
+    const sec = el("section", "rp-part");
+    const h2 = el("h2"); h2.append(el("span", "rp-num", p.num), document.createTextNode(p.title));
+    sec.append(h2);
+    let any = false;
+    p.blocks.forEach(blk => {
+      if (blk.kind === "grid") {
+        const rows = blk.fields.filter(f => v(f.k));
+        if (rows.length) {
+          any = true;
+          const t = el("table", "rp-kv");
+          rows.forEach(f => { const tr = el("tr"); tr.append(el("td", "", f.label), el("td", "", v(f.k))); t.append(tr); });
+          sec.append(t);
+        }
+      } else if (blk.kind === "goal") {
+        const n = blk.n;
+        const rows = [1, 2, 3].filter(r => ["obj", "steps", "lead", "due"].some(x => v("g" + n + "_r" + r + "_" + x)));
+        if (!v("g" + n + "_goal") && !rows.length) return;
+        any = true;
+        sec.append(el("h3", "", "Goal " + n + ": " + blk.name));
+        if (v("g" + n + "_goal")) sec.append(el("p", "rp-goal", v("g" + n + "_goal")));
+        if (rows.length) {
+          const t = el("table");
+          const thead = el("tr");
+          ["Objective", "Action steps", "Lead", "Target date"].forEach(x => thead.append(el("th", "", x)));
+          t.append(thead);
+          rows.forEach(r => {
+            const k = "g" + n + "_r" + r;
+            const tr = el("tr");
+            ["_obj", "_steps", "_lead", "_due"].forEach(x => tr.append(el("td", "", v(k + x))));
+            t.append(tr);
+          });
+          sec.append(t);
+        }
+      } else if (v(blk.k)) {
+        any = true;
+        sec.append(el("p", "rp-q", blk.label), el("p", "rp-a", v(blk.k)));
+      }
+    });
+    if (!any) sec.append(el("p", "rp-none", "Not yet answered."));
+    root.append(sec);
+  });
+
+  const sign = el("div", "rp-sign");
+  sign.append(el("div", "", "Approved by the pastor"), el("div", "", "Date"));
+  root.append(sign);
+}
+
+document.getElementById("printBtn").addEventListener("click", () => { buildReport(); window.print(); });
+window.addEventListener("beforeprint", buildReport);
+
+document.getElementById("copyBtn").addEventListener("click", async () => {
+  const text = plainText();
+  const ta = document.getElementById("copytext");
+  ta.value = text;
+  document.getElementById("copybox").classList.add("open");
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
+  const b = document.getElementById("copyBtn");
+  b.textContent = ok ? "Copied" : "Copy all answers";
+  if (!ok) { ta.focus(); ta.select(); }
+  setTimeout(() => { b.textContent = "Copy all answers"; }, 2500);
+});
+
+document.getElementById("gateForm").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const err = document.getElementById("gateErr");
+  err.textContent = "";
+  const val = document.getElementById("pw").value;
+  if (!val) { err.textContent = "Type the password first."; return; }
+  try { await openWorksheet(val); }
+  catch (e) { err.textContent = e.auth ? e.message : "Could not reach the server. Check your connection and try again."; }
+});
+
+build();
+buildChooser();
+updateProgress();
+(async function () {
+  let saved = "";
+  try { saved = localStorage.getItem(PW_KEY) || ""; } catch (e) {}
+  if (saved) {
+    try { await openWorksheet(saved); } catch (e) { try { localStorage.removeItem(PW_KEY); } catch (x) {} }
+  }
+})();
+window.addEventListener("resize", () => Object.values(els).forEach(fit));
+</script>
+</body>
+</html>
