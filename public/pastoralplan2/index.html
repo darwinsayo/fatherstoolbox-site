@@ -249,12 +249,18 @@ function makeSection(opts) {
   det.append(h("summary", {}, left, badge));
   const body = h("div", { class: "sec-body" });
   det.append(body);
-  const sec = { id: opts.id, det, badge, body, keys: [], required: [], leaf: !!opts.leaf, tab: null, top: !!opts.top };
+  const sec = { id: opts.id, det, badge, body, keys: [], required: [], leaf: !!opts.leaf, tab: null, top: !!opts.top, next: null, auto: false, kind: opts.kind || (opts.top ? "part" : "goal") };
+  const prev = sections.filter(o => o.kind === sec.kind).pop();
+  if (prev) prev.next = sec;
   sections.push(sec);
   det.addEventListener("toggle", () => {
-    if (!det.open) { visited.add(sec.id); saveVisited(); }
+    if (!det.open) {
+      visited.add(sec.id); saveVisited();
+      if (sec.auto) sec.auto = false;               // closed by opening another part, nothing more to do
+      else if (!booting && sec.next) sec.next.det.open = true;  // closed by hand: open the next one
+    }
     else if (sec.top) {
-      sections.forEach(o => { if (o.top && o !== sec && o.det.open) o.det.open = false; });
+      sections.forEach(o => { if (o.top && o !== sec && o.det.open) { o.auto = true; o.det.open = false; } });
       if (!booting) setTimeout(() => det.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
     }
     refresh();
