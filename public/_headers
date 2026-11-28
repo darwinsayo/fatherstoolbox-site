@@ -10,3 +10,6 @@
 /api/pastoralplan2
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-store
+/api/pastoralplan2-input
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store

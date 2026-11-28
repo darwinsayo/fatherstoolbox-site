@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Share Your Voice | St. Cecilia Pastoral Plan</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:"EB Garamond";src:url("/fonts/eb-garamond-latin-wght-normal.woff2") format("woff2");font-weight:400 800;font-style:normal;font-display:swap}
+@font-face{font-family:"EB Garamond";src:url("/fonts/eb-garamond-latin-wght-italic.woff2") format("woff2");font-weight:400 800;font-style:italic;font-display:swap}
+:root{
+  /* Layout idea: one calm column. Pick who you speak for, then a short set of questions on a vellum card. Same missal look as the worksheet. */
+  --stone:#ebe7de; --stone-deep:#dfd9cc; --vellum:#f8f5ee; --ink:#231f1c; --ink-soft:#544b43;
+  --lapis:#1e3a6e; --lapis-deep:#152a52; --rubric:#b3261e; --gold:#b8913a; --good:#2f6b3f;
+  --serif:"EB Garamond",Garamond,"Times New Roman",serif;
+  color-scheme: light;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--stone);color:var(--ink);font-family:var(--serif);font-size:1.3rem;line-height:1.55;font-variant-numeric:oldstyle-nums}
+.wrap{max-width:720px;margin:0 auto;padding:0 20px 80px}
+header{padding:clamp(2rem,6vw,3.5rem) 0 1.4rem;border-bottom:3px double var(--stone-deep)}
+.eyebrow{font-variant-caps:all-small-caps;letter-spacing:.14em;color:var(--rubric);margin:0 0 .3rem;font-size:1.15rem}
+h1{font-weight:500;font-size:clamp(2.2rem,6vw,3.2rem);line-height:1.05;margin:0 0 .6rem;text-wrap:balance}
+.lede{color:var(--ink-soft);margin:0;font-style:italic}
+.card{background:var(--vellum);border:1px solid var(--stone-deep);border-top:3px solid var(--gold);border-radius:3px;padding:1.3rem 1.4rem;margin-top:1.4rem;box-shadow:0 18px 40px -34px rgba(35,31,28,.45)}
+h2{font-weight:500;font-size:1.6rem;margin:0 0 .4rem}
+label.q{display:block;font-weight:600;margin:1.1rem 0 .2rem}
+.hint{font-size:1.05rem;color:var(--ink-soft);font-style:italic;margin:0 0 .4rem}
+select,input[type="text"],textarea{width:100%;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--stone-deep);border-radius:3px;padding:.6rem .75rem}
+textarea{min-height:5.5rem;resize:vertical;line-height:1.5}
+select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--lapis);outline-offset:1px;border-color:var(--lapis)}
+#questions{display:none}
+#questions.show{display:block}
+.who{font-variant-caps:all-small-caps;letter-spacing:.12em;color:var(--rubric);margin:0 0 .2rem}
+button.primary{font:inherit;font-weight:600;padding:.7rem 1.5rem;border-radius:3px;border:0;background:var(--lapis);color:var(--vellum);cursor:pointer;margin-top:1.4rem}
+button.primary:hover{background:var(--lapis-deep)}
+button.primary[disabled]{opacity:.6;cursor:default}
+.err{color:var(--rubric);font-style:italic;margin:.8rem 0 0;min-height:1.4em}
+#thanks{display:none;text-align:center}
+#thanks.show{display:block}
+#thanks h2{font-size:2rem}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.foot{color:var(--ink-soft);font-style:italic;font-size:1.05rem;margin-top:1.2rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">St. Cecilia Parish</p>
+    <h1>Share your voice</h1>
+    <p class="lede">Father is writing a pastoral plan for the parish, a map of where we hope to go over the next few years. Your honest answers will help shape it. It takes about five minutes.</p>
+  </header>
+
+  <form id="form" class="card" novalidate>
+    <h2>Who are you speaking for?</h2>
+    <p class="hint">Choose the one that fits you best. You will then see a few questions meant for that role.</p>
+    <label class="q" for="role">I am answering as</label>
+    <select id="role">
+      <option value="">Choose one</option>
+      <option value="pastoral-council">A member of the pastoral council</option>
+      <option value="finance-council">A member of the finance council</option>
+      <option value="parish-staff">Parish staff</option>
+      <option value="ministry-leader">A ministry leader or volunteer</option>
+      <option value="parishioner">A parishioner</option>
+      <option value="parent-family">A parent or family in the parish</option>
+      <option value="youth">A young person or young adult</option>
+      <option value="other">Someone else</option>
+    </select>
+
+    <div id="questions">
+      <p class="who" id="who"></p>
+      <div id="qlist"></div>
+      <label class="q" for="name">Your name <span style="font-weight:400;font-style:italic">(optional)</span></label>
+      <p class="hint">Leave it blank to answer anonymously.</p>
+      <input id="name" type="text" autocomplete="name" maxlength="100">
+      <div class="hp" aria-hidden="true"><label>Website <input id="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+      <p class="err" id="err" role="alert"></p>
+      <button class="primary" id="send" type="submit">Send my answers</button>
+      <p class="foot">Only Father and those helping him with the plan can read what you write.</p>
+    </div>
+  </form>
+
+  <div class="card" id="thanks" role="status">
+    <h2>Thank you</h2>
+    <p>Your answers have been sent. Father is grateful for your help with this plan.</p>
+    <p class="foot">You are welcome to send another response as a different role.</p>
+    <button class="primary" id="again" type="button">Answer as someone else</button>
+  </div>
+</div>
+
+<script>
+const COMMON = [
+  { q: "What do you value most about St. Cecilia?", h: "A person, a tradition, a moment at Mass, anything." },
+  { q: "What is the one thing you would most like to see grow or improve in the next three years?" },
+  { q: "Is there anything you would be willing to help with?", h: "Even something small is welcome." }
+];
+const ROLE = {
+  "pastoral-council": { label: "As a member of the pastoral council", qs: [
+    { q: "What are the biggest spiritual needs you see in the parish today?" },
+    { q: "Which ministries most need support or new people?" },
+    { q: "If the plan could focus on only three things, what should they be?" },
+    { q: "How can the council best help carry out the plan?" } ] },
+  "finance-council": { label: "As a member of the finance council", qs: [
+    { q: "What are the parish's main financial pressures or opportunities?" },
+    { q: "Which building or maintenance needs are most urgent in the next three to five years?" },
+    { q: "What would you want to see before the parish takes on a new goal that costs money?" },
+    { q: "How should the parish report on its finances to parishioners?" } ] },
+  "parish-staff": { label: "As parish staff", qs: [
+    { q: "What is hardest about your work right now?" },
+    { q: "How could a clear plan make your work easier?" },
+    { q: "What support, training, or resources would help you most?" },
+    { q: "What would improve how staff and Father work together?" } ] },
+  "ministry-leader": { label: "As a ministry leader or volunteer", qs: [
+    { q: "Which ministry do you lead or serve in?" },
+    { q: "What is going well in it?" },
+    { q: "What is missing: people, space, money, training?" },
+    { q: "About how many people serve with you, and how could that grow?" } ] },
+  "parishioner": { label: "As a parishioner", qs: [
+    { q: "What brings you to St. Cecilia?" },
+    { q: "What would help you feel more welcome or connected here?" },
+    { q: "What programs or events would you actually attend?" },
+    { q: "What keeps people from coming more often?" } ] },
+  "parent-family": { label: "As a parent or family", qs: [
+    { q: "What do your children most need from the parish?" },
+    { q: "How well do religious education or the school work for your family?" },
+    { q: "What would help you hand on the faith at home?" } ] },
+  "youth": { label: "As a young person or young adult", qs: [
+    { q: "What would make church something you want to come to?" },
+    { q: "What would you like to do or lead here?" },
+    { q: "What do your friends think about church, honestly?" } ] },
+  "other": { label: "As someone else", qs: [
+    { q: "How would you describe your connection to St. Cecilia?" } ] }
+};
+
+const $ = id => document.getElementById(id);
+let current = "";
+
+function render(role) {
+  current = role;
+  const box = $("questions");
+  if (!role) { box.classList.remove("show"); return; }
+  const set = ROLE[role];
+  $("who").textContent = set.label;
+  const list = $("qlist");
+  list.textContent = "";
+  const all = set.qs.concat(COMMON);
+  all.forEach((x, i) => {
+    const l = document.createElement("label");
+    l.className = "q"; l.htmlFor = "a" + i; l.textContent = x.q;
+    list.append(l);
+    if (x.h) { const p = document.createElement("p"); p.className = "hint"; p.textContent = x.h; list.append(p); }
+    const t = document.createElement("textarea");
+    t.id = "a" + i; t.dataset.q = x.q; t.maxLength = 3000;
+    list.append(t);
+  });
+  $("err").textContent = "";
+  box.classList.add("show");
+}
+
+$("role").addEventListener("change", e => render(e.target.value));
+
+$("form").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const err = $("err");
+  err.textContent = "";
+  if (!current) { err.textContent = "Please choose who you are speaking for."; return; }
+  const answers = [...document.querySelectorAll("#qlist textarea")]
+    .map(t => ({ q: t.dataset.q, a: t.value.trim() }))
+    .filter(x => x.a);
+  if (!answers.length) { err.textContent = "Please answer at least one question."; return; }
+  const btn = $("send");
+  btn.disabled = true; btn.textContent = "Sending";
+  try {
+    const r = await fetch("/api/pastoralplan2-input", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ role: current, name: $("name").value.trim(), website: $("website").value, answers })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "Could not send. Please try again.");
+    $("form").style.display = "none";
+    $("thanks").classList.add("show");
+    window.scrollTo(0, 0);
+  } catch (e) {
+    err.textContent = e.message || "Could not send. Please try again.";
+  }
+  btn.disabled = false; btn.textContent = "Send my answers";
+});
+
+$("again").addEventListener("click", () => {
+  $("thanks").classList.remove("show");
+  $("form").style.display = "";
+  $("role").value = ""; $("name").value = "";
+  render("");
+  window.scrollTo(0, 0);
+});
+</script>
+</body>
+</html>
