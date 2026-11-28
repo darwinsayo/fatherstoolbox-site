@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Pastoral Plan Worksheet | Father&rsquo;s Tool Box</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:"EB Garamond";src:url("/fonts/eb-garamond-latin-wght-normal.woff2") format("woff2");font-weight:400 800;font-style:normal;font-display:swap}
+@font-face{font-family:"EB Garamond";src:url("/fonts/eb-garamond-latin-wght-italic.woff2") format("woff2");font-weight:400 800;font-style:italic;font-display:swap}
+:root{
+  /* Layout idea: a missal-style worksheet on limestone, one column, sticky part tabs, lapis for the hand, vermilion for rubrics. Matches the rest of Father's Tool Box. */
+  --stone:#ebe7de; --stone-deep:#dfd9cc; --vellum:#f8f5ee; --ink:#231f1c; --ink-soft:#544b43;
+  --lapis:#1e3a6e; --lapis-deep:#152a52; --rubric:#b3261e; --gold:#b8913a; --good:#2f6b3f;
+  --serif:"EB Garamond",Garamond,"Times New Roman",serif;
+  color-scheme: light;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--stone);color:var(--ink);font-family:var(--serif);font-size:1.25rem;line-height:1.55;font-variant-numeric:oldstyle-nums}
+.wrap{max-width:860px;margin:0 auto;padding:0 20px 80px}
+header.top{padding:clamp(2rem,6vw,3.5rem) 0 1.5rem;border-bottom:3px double var(--stone-deep)}
+.eyebrow{font-variant-caps:all-small-caps;letter-spacing:.14em;color:var(--rubric);font-weight:500;margin:0 0 .3rem;font-size:1.15rem}
+h1{font-weight:500;font-size:clamp(2.2rem,6vw,3.4rem);line-height:1.05;margin:0 0 .6rem;text-wrap:balance}
+.lede{max-width:34em;color:var(--ink-soft);margin:0;font-style:italic}
+
+#gate{max-width:480px;margin:2.5rem auto;background:var(--vellum);border:1px solid var(--stone-deep);border-top:3px solid var(--gold);border-radius:3px;padding:1.5rem}
+#gate h2{font-size:1.7rem;margin:0 0 .3rem}
+#gate p{color:var(--ink-soft);margin:0 0 1rem}
+#gate .err{color:var(--rubric);font-style:italic;margin:.6rem 0 0;min-height:1.4em}
+#app{display:none}
+
+nav.parts{position:sticky;top:0;z-index:5;background:var(--stone);border-bottom:1px solid var(--stone-deep);padding:.6rem 0;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+nav.parts button.tab{font:inherit;font-size:1.05rem;padding:.3rem .9rem;border-radius:999px;border:1px solid var(--stone-deep);background:var(--vellum);color:var(--ink);cursor:pointer}
+nav.parts button.tab:hover{border-color:var(--lapis);color:var(--lapis)}
+nav.parts .spacer{flex:1}
+.status{font-size:1rem;color:var(--ink-soft);display:inline-flex;align-items:center;gap:.4rem}
+.status::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ink-soft)}
+.status.saved::before{background:var(--good)}
+.status.saving::before{background:var(--lapis)}
+.status.err{color:var(--rubric)}
+.progress{font-size:1rem;color:var(--ink-soft)}
+
+section.part{padding-top:2.5rem}
+.part-head{display:flex;align-items:baseline;gap:.9rem;margin-bottom:.3rem}
+.part-num{font-style:italic;font-size:1.4rem;color:var(--rubric);white-space:nowrap}
+h2{font-weight:500;font-size:clamp(1.9rem,4.5vw,2.5rem);margin:0;line-height:1.1}
+.intro{color:var(--ink-soft);max-width:34em;margin:.3rem 0 1.4rem;font-style:italic}
+.card{background:var(--vellum);border:1px solid var(--stone-deep);border-radius:3px;padding:1.1rem 1.3rem;margin-bottom:1rem;box-shadow:0 18px 40px -34px rgba(35,31,28,.45)}
+label.q{display:block;font-weight:600;margin-bottom:.2rem}
+.hint{font-size:1.02rem;color:var(--ink-soft);margin:0 0 .5rem;font-style:italic}
+textarea,input[type="text"],input[type="password"]{width:100%;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--stone-deep);border-radius:3px;padding:.55rem .75rem}
+textarea{resize:none;min-height:5rem;overflow:hidden;line-height:1.5}
+textarea:focus,input:focus,button:focus-visible{outline:2px solid var(--lapis);outline-offset:1px;border-color:var(--lapis)}
+::placeholder{color:#8a8176}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem 1.2rem}
+@media (max-width:620px){.grid2{grid-template-columns:1fr}}
+.grid2 .full{grid-column:1/-1}
+.grid2 label.q{font-size:1.05rem}
+.goal h3{font-weight:500;font-size:1.8rem;margin:0 0 .1rem}
+.goal .tag{font-variant-caps:all-small-caps;letter-spacing:.14em;color:var(--rubric);font-size:1.05rem}
+.row{border-top:1px dashed var(--stone-deep);padding-top:.9rem;margin-top:.9rem}
+.row .rown{font-variant-caps:all-small-caps;letter-spacing:.1em;color:var(--ink-soft);margin-bottom:.4rem}
+.row .rg{display:grid;grid-template-columns:1fr 1fr;gap:.7rem 1rem}
+.row .rg .full{grid-column:1/-1}
+@media (max-width:620px){.row .rg{grid-template-columns:1fr}}
+.row label.q{font-size:1rem;font-weight:500}
+.row textarea{min-height:3.8rem}
+.actions{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center;margin-top:2rem;padding-top:1.4rem;border-top:3px double var(--stone-deep)}
+button.primary{font:inherit;font-weight:600;padding:.6rem 1.3rem;border-radius:3px;border:0;background:var(--lapis);color:var(--vellum);cursor:pointer}
+button.primary:hover{background:var(--lapis-deep)}
+button.ghost{font:inherit;padding:.55rem 1.1rem;border-radius:3px;border:1px solid var(--stone-deep);background:var(--vellum);color:var(--ink);cursor:pointer}
+.note{font-size:1.02rem;color:var(--ink-soft);font-style:italic}
+#copybox{display:none;margin-top:1rem}
+#copybox.open{display:block}
+#copybox textarea{min-height:16rem;overflow:auto;font-size:1.05rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <p class="eyebrow">St. Cecilia Parish</p>
+    <h1>Pastoral Plan Worksheet</h1>
+    <p class="lede">Answer in your own words and skip anything you are not ready for. Your answers save as you type, so you can leave and come back.</p>
+  </header>
+
+  <div id="gate">
+    <h2>Enter the password</h2>
+    <p>This worksheet is private. Type the password you were given.</p>
+    <form id="gateForm">
+      <label class="q" for="pw">Password</label>
+      <input id="pw" type="password" autocomplete="current-password">
+      <p class="err" id="gateErr" role="alert"></p>
+      <button class="primary" type="submit">Open the worksheet</button>
+    </form>
+  </div>
+
+  <div id="app">
+    <nav class="parts" id="nav" aria-label="Worksheet parts"></nav>
+    <main id="main"></main>
+    <div class="actions">
+      <button class="primary" id="copyBtn" type="button">Copy all answers</button>
+      <span class="note">A clean text copy you can paste into an email.</span>
+    </div>
+    <div class="card" id="copybox">
+      <p class="hint">Select all, copy, and paste into an email.</p>
+      <textarea id="copytext" readonly></textarea>
+    </div>
+  </div>
+</div>
+
+<script>
+const PARTS = [
+  {
+    id: "p1", num: "Part 1", title: "In your own words",
+    intro: "Start here. These are the questions behind the plan. Short answers are fine.",
+    blocks: [
+      { k: "q_love", label: "What do you love most about St. Cecilia?", hint: "The things we should protect and build on." },
+      { k: "q_working", label: "What is already working well?", hint: "Ministries, traditions, or habits that bear fruit." },
+      { k: "q_worry", label: "What worries you most about the parish?" },
+      { k: "q_asked", label: "What do parishioners keep asking you for?" },
+      { k: "q_strong", label: "Which ministries are strongest, and which need help?" },
+      { k: "q_vision", label: "In five years, what would you like St. Cecilia to look like?", hint: "Describe a Sunday, a weekday, or a family in the parish." },
+      { k: "q_voices", label: "Whom should we make sure to hear from?", hint: "Leaders, volunteers, young families, teens, older parishioners, newcomers." },
+      { k: "q_limits", label: "What limits do we need to plan around?", hint: "Budget, staffing, buildings, schedules, diocesan requirements." }
+    ]
+  },
+  {
+    id: "p2", num: "Part 2", title: "The parish today",
+    intro: "A snapshot of where St. Cecilia stands now. Rough numbers are fine. Leave blanks for someone else to fill in.",
+    blocks: [
+      { kind: "grid", fields: [
+        { k: "s_mission", label: "Mission: why does St. Cecilia exist?", ph: "One sentence.", full: true, area: true },
+        { k: "s_vision", label: "Vision: what do we hope to become?", ph: "One or two sentences.", full: true, area: true },
+        { k: "s_households", label: "Registered households" },
+        { k: "s_mass", label: "Weekend Mass attendance", ph: "By Mass time, if known" },
+        { k: "s_sacraments", label: "Sacraments each year", ph: "Baptisms, First Communions, confirmations, weddings, funerals" },
+        { k: "s_re", label: "Religious education or school enrollment" },
+        { k: "s_ministries", label: "Ministries and approximate volunteers" },
+        { k: "s_staff", label: "Paid staff and roles" },
+        { k: "s_finance", label: "Finances", ph: "Offertory trend, major needs" },
+        { k: "s_facilities", label: "Facilities", ph: "Condition and upcoming repairs" },
+        { k: "s_survey", label: "Diocesan survey results (Disciple Maker Index)", ph: "Key findings, if the parish has them", full: true, area: true },
+        { k: "s_heard", label: "What we have heard from parishioners", ph: "Three to five points from listening sessions or surveys", full: true, area: true }
+      ]}
+    ]
+  },
+  {
+    id: "p3", num: "Part 3", title: "Goals and action steps",
+    intro: "Five areas of parish life. For each, write a short goal, then up to three objectives with who leads them and by when. Leave an area empty if it is not a priority yet.",
+    blocks: [
+      { kind: "goal", n: 1, name: "Worship", hint: "Strengthen the parish's prayer and the beauty of the liturgy.", ph: ["Add confession times", "Grow the music program", "Begin monthly adoration"] },
+      { kind: "goal", n: 2, name: "Formation", hint: "Help every age group grow in knowledge and love of the faith.", ph: ["Adult faith formation", "Support parents as first teachers", "Review sacrament preparation"] },
+      { kind: "goal", n: 3, name: "Evangelization and welcome", hint: "Make St. Cecilia a home for newcomers and returning Catholics.", ph: ["Train greeters for each Mass", "Follow up with every new household", "Update website and bulletin"] },
+      { kind: "goal", n: 4, name: "Service and outreach", hint: "Serve the poor and those in need.", ph: ["Partner with a local charity", "Visit the homebound", "Organize a parish service day"] },
+      { kind: "goal", n: 5, name: "Stewardship and facilities", hint: "Care for the parish's time, talent, treasure and buildings.", ph: ["Hold an annual ministry fair", "Publish a yearly report", "Write a five-year maintenance plan"] }
+    ]
+  },
+  {
+    id: "p4", num: "Part 4", title: "Measures and review",
+    intro: "How we will know the plan is working, and when we will look at it again.",
+    blocks: [
+      { k: "m_measures", label: "How will we measure progress?", hint: "Attendance, confession times offered, new volunteers, households contacted, next survey results.", rows: 5 },
+      { k: "m_review", label: "When will the pastor and pastoral council review the plan?", hint: "For example, every six months, with a report to the parish each year.", rows: 3 },
+      { k: "m_prayer", label: "A closing prayer for the plan", hint: "Perhaps to St. Cecilia, patroness of music.", rows: 3 },
+      { k: "m_notes", label: "Anything else you want to tell us?", rows: 4 }
+    ]
+  }
+];
+
+const state = {};
+const els = {};
+const allKeys = [];
+const API = "/api/pastoralplan2";
+const PW_KEY = "pastoralplan2-pw";
+let pw = "", dirtyKeys = new Set(), saving = false, timer = null, built = false, poller = null;
+
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in (attrs || {})) {
+    if (k === "class") e.className = attrs[k];
+    else if (k === "text") e.textContent = attrs[k];
+    else e.setAttribute(k, attrs[k]);
+  }
+  kids.forEach(c => c && e.append(c));
+  return e;
+}
+function fit(el) { if (el.tagName === "TEXTAREA") { el.style.height = "auto"; el.style.height = (el.scrollHeight + 2) + "px"; } }
+
+function makeField(f, opts) {
+  opts = opts || {};
+  allKeys.push(f.k);
+  const id = "f_" + f.k;
+  const wrap = h("div", { class: opts.full ? "full" : "" });
+  wrap.append(h("label", { class: "q", for: id, text: f.label }));
+  if (f.hint) wrap.append(h("p", { class: "hint", text: f.hint }));
+  const area = f.area || f.rows || opts.area;
+  const input = area
+    ? h("textarea", { id: id, rows: String(f.rows || 2), placeholder: f.ph || "" })
+    : h("input", { id: id, type: "text", placeholder: f.ph || "" });
+  input.dataset.key = f.k;
+  input.addEventListener("input", () => { fit(input); setVal(f.k, input.value); });
+  els[f.k] = input;
+  wrap.append(input);
+  return wrap;
+}
+
+function build() {
+  const nav = document.getElementById("nav");
+  const main = document.getElementById("main");
+  PARTS.forEach(p => {
+    const b = h("button", { class: "tab", type: "button", text: p.num + ": " + p.title });
+    b.addEventListener("click", () => document.getElementById(p.id).scrollIntoView({ behavior: "smooth", block: "start" }));
+    nav.append(b);
+
+    const sec = h("section", { class: "part", id: p.id });
+    sec.append(h("div", { class: "part-head" }, h("span", { class: "part-num", text: p.num }), h("h2", { text: p.title })));
+    sec.append(h("p", { class: "intro", text: p.intro }));
+
+    p.blocks.forEach(blk => {
+      if (blk.kind === "grid") {
+        const card = h("div", { class: "card" });
+        const g = h("div", { class: "grid2" });
+        blk.fields.forEach(f => g.append(makeField(f, { full: f.full })));
+        card.append(g); sec.append(card);
+      } else if (blk.kind === "goal") {
+        const card = h("div", { class: "card goal" });
+        card.append(h("div", { class: "tag", text: "Goal " + blk.n }));
+        card.append(h("h3", { text: blk.name }));
+        card.append(makeField({ k: "g" + blk.n + "_goal", label: "Our goal in a sentence", hint: blk.hint, ph: "Write the goal in your own words", area: true }));
+        for (let r = 1; r <= 3; r++) {
+          const row = h("div", { class: "row" });
+          row.append(h("div", { class: "rown", text: "Objective " + r }));
+          const rg = h("div", { class: "rg" });
+          const k = "g" + blk.n + "_r" + r;
+          rg.append(makeField({ k: k + "_obj", label: "Objective", ph: "For example: " + blk.ph[r - 1] }, { full: true }));
+          rg.append(makeField({ k: k + "_steps", label: "Action steps", ph: "What will be done", area: true }, { full: true }));
+          rg.append(makeField({ k: k + "_lead", label: "Who leads it", ph: "Name or role" }));
+          rg.append(makeField({ k: k + "_due", label: "Target date", ph: "Month and year" }));
+          row.append(rg); card.append(row);
+        }
+        sec.append(card);
+      } else {
+        const card = h("div", { class: "card" });
+        card.append(makeField(blk));
+        sec.append(card);
+      }
+    });
+    main.append(sec);
+  });
+  const sp = h("span", { class: "spacer" });
+  const prog = h("span", { class: "progress", id: "progress" });
+  const st = h("span", { class: "status", id: "status", text: "Loading" });
+  nav.append(sp, prog, st);
+}
+
+
+function setStatus(kind, text) {
+  const s = document.getElementById("status");
+  if (!s) return;
+  s.className = "status " + (kind || "");
+  s.textContent = text;
+}
+function updateProgress() {
+  const el = document.getElementById("progress");
+  if (!el) return;
+  const filled = allKeys.filter(k => (state[k] || "").trim()).length;
+  el.textContent = filled + " of " + allKeys.length + " filled";
+}
+
+function setVal(k, v) {
+  state[k] = v;
+  dirtyKeys.add(k);
+  updateProgress();
+  setStatus("saving", "Saving");
+  clearTimeout(timer);
+  timer = setTimeout(flush, 900);
+}
+
+function api(opts) {
+  opts = opts || {};
+  opts.headers = Object.assign({ "x-admin-password": pw }, opts.headers || {});
+  opts.cache = "no-store";
+  return fetch(API, opts);
+}
+
+async function flush() {
+  if (saving) { timer = setTimeout(flush, 400); return; }
+  if (!dirtyKeys.size) return;
+  saving = true;
+  const keys = Array.from(dirtyKeys);
+  const changes = {};
+  keys.forEach(k => { changes[k] = state[k] || ""; });
+  try {
+    const r = await api({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ changes }) });
+    if (!r.ok) throw new Error(String(r.status));
+    keys.forEach(k => { if ((state[k] || "") === changes[k]) dirtyKeys.delete(k); });
+    setStatus(dirtyKeys.size ? "saving" : "saved", dirtyKeys.size ? "Saving" : "Saved");
+  } catch (e) {
+    setStatus("err", "Could not save. Trying again.");
+    timer = setTimeout(flush, 4000);
+  }
+  saving = false;
+  if (dirtyKeys.size && !timer) timer = setTimeout(flush, 900);
+}
+
+function applyData(data, force) {
+  Object.keys(data || {}).forEach(k => {
+    const el = els[k];
+    if (!el || typeof data[k] !== "string") return;
+    if (!force && (document.activeElement === el || dirtyKeys.has(k))) return;
+    if (el.value !== data[k]) { el.value = data[k]; state[k] = data[k]; fit(el); }
+  });
+  updateProgress();
+}
+
+async function pull(force) {
+  const r = await api();
+  if (r.status === 401 || r.status === 503) { const j = await r.json().catch(() => ({})); const err = new Error(j.error || "Could not open."); err.auth = true; throw err; }
+  if (!r.ok) throw new Error("Could not load.");
+  const j = await r.json();
+  applyData(j.data || {}, force);
+}
+
+async function openWorksheet(password) {
+  pw = password;
+  await pull(true);
+  try { localStorage.setItem(PW_KEY, pw); } catch (e) {}
+  document.getElementById("gate").style.display = "none";
+  document.getElementById("app").style.display = "block";
+  setStatus("saved", "Saved");
+  clearInterval(poller);
+  poller = setInterval(() => { if (!dirtyKeys.size && !saving) pull(false).catch(() => {}); }, 30000);
+}
+
+function plainText() {
+  const out = ["ST. CECILIA PASTORAL PLAN WORKSHEET", ""];
+  const v = k => (state[k] || "").trim();
+  PARTS.forEach(p => {
+    out.push(p.num.toUpperCase() + ": " + p.title.toUpperCase(), "");
+    p.blocks.forEach(blk => {
+      if (blk.kind === "grid") {
+        blk.fields.forEach(f => { if (v(f.k)) out.push(f.label, v(f.k), ""); });
+      } else if (blk.kind === "goal") {
+        const any = ["goal"].concat([1,2,3].flatMap(r => ["obj","steps","lead","due"].map(x => "r" + r + "_" + x))).some(s => v("g" + blk.n + "_" + s));
+        if (!any) return;
+        out.push("Goal " + blk.n + ": " + blk.name);
+        if (v("g" + blk.n + "_goal")) out.push(v("g" + blk.n + "_goal"));
+        [1,2,3].forEach(r => {
+          const k = "g" + blk.n + "_r" + r;
+          if (v(k + "_obj") || v(k + "_steps") || v(k + "_lead") || v(k + "_due")) {
+            out.push("  Objective " + r + ": " + v(k + "_obj"));
+            if (v(k + "_steps")) out.push("  Steps: " + v(k + "_steps"));
+            if (v(k + "_lead")) out.push("  Lead: " + v(k + "_lead"));
+            if (v(k + "_due")) out.push("  Target date: " + v(k + "_due"));
+          }
+        });
+        out.push("");
+      } else if (v(blk.k)) {
+        out.push(blk.label, v(blk.k), "");
+      }
+    });
+  });
+  return out.join("\n");
+}
+
+
+document.getElementById("copyBtn").addEventListener("click", async () => {
+  const text = plainText();
+  const ta = document.getElementById("copytext");
+  ta.value = text;
+  document.getElementById("copybox").classList.add("open");
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
+  const b = document.getElementById("copyBtn");
+  b.textContent = ok ? "Copied" : "Copy all answers";
+  if (!ok) { ta.focus(); ta.select(); }
+  setTimeout(() => { b.textContent = "Copy all answers"; }, 2500);
+});
+
+document.getElementById("gateForm").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const err = document.getElementById("gateErr");
+  err.textContent = "";
+  const val = document.getElementById("pw").value;
+  if (!val) { err.textContent = "Type the password first."; return; }
+  try { await openWorksheet(val); }
+  catch (e) { err.textContent = e.auth ? e.message : "Could not reach the server. Check your connection and try again."; }
+});
+
+build();
+updateProgress();
+(async function () {
+  let saved = "";
+  try { saved = localStorage.getItem(PW_KEY) || ""; } catch (e) {}
+  if (saved) {
+    try { await openWorksheet(saved); } catch (e) { try { localStorage.removeItem(PW_KEY); } catch (x) {} }
+  }
+})();
+window.addEventListener("resize", () => Object.values(els).forEach(fit));
+</script>
+</body>
+</html>
