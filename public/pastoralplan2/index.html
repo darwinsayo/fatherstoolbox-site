@@ -43,11 +43,33 @@ nav.parts .spacer{flex:1}
 .status.err{color:var(--rubric)}
 .progress{font-size:1rem;color:var(--ink-soft)}
 
-section.part{padding-top:2.5rem}
-.part-head{display:flex;align-items:baseline;gap:.9rem;margin-bottom:.3rem}
-.part-num{font-style:italic;font-size:1.4rem;color:var(--rubric);white-space:nowrap}
-h2{font-weight:500;font-size:clamp(1.9rem,4.5vw,2.5rem);margin:0;line-height:1.1}
-.intro{color:var(--ink-soft);max-width:34em;margin:.3rem 0 1.4rem;font-style:italic}
+details.sec{background:var(--vellum);border:1px solid var(--stone-deep);border-left:4px solid var(--stone-deep);border-radius:3px;margin-top:.9rem;scroll-margin-top:4.2rem;box-shadow:0 18px 40px -34px rgba(35,31,28,.45)}
+details.sec[data-state="done"]{border-left-color:var(--good)}
+details.sec[data-state="revisit"]{border-left-color:var(--rubric);background:#f7e9e5}
+details.sec[open]{border-left-color:var(--lapis)}
+details.sec summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.2rem}
+details.sec summary::-webkit-details-marker{display:none}
+details.sec summary::before{content:"";flex:none;width:.6rem;height:.6rem;border-right:2px solid var(--ink-soft);border-bottom:2px solid var(--ink-soft);transform:rotate(-45deg);transition:transform .15s;margin-right:.2rem}
+details.sec[open]>summary::before{transform:rotate(45deg)}
+@media (prefers-reduced-motion:reduce){details.sec summary::before{transition:none}}
+.sum-l{display:flex;align-items:baseline;gap:.8rem;flex:1;min-width:0;flex-wrap:wrap}
+.part-num{font-style:italic;font-size:1.25rem;color:var(--rubric);white-space:nowrap}
+.sum-title{font-weight:500;font-size:clamp(1.5rem,4vw,2rem);line-height:1.1}
+.sum-tag{font-variant-caps:all-small-caps;letter-spacing:.14em;color:var(--rubric);font-size:1.05rem}
+.badge{flex:none;font-size:1rem;color:var(--ink-soft);border:1px solid var(--stone-deep);border-radius:999px;padding:.1rem .8rem;white-space:nowrap}
+details.sec[data-state="done"] .badge{color:var(--good);border-color:var(--good)}
+details.sec[data-state="revisit"] .badge{background:var(--rubric);border-color:var(--rubric);color:#fff;font-weight:600}
+.sec-body{padding:0 1.2rem 1.2rem}
+.sec-body .sec{box-shadow:none;background:#fcfaf5}
+.sec-body .sec[data-state="revisit"]{background:#f7e9e5}
+.sec-body .sec[open]{background:#fcfaf5}
+.sec-body .sec .sum-title{font-size:1.45rem}
+.skip>label.q::after{content:" (still open)";font-weight:400;font-style:italic;color:var(--rubric);font-size:.95rem}
+.skip>input,.skip>textarea{border-left:3px solid var(--rubric)}
+nav.parts button.tab.flag{border-color:var(--rubric);color:var(--rubric);font-weight:600}
+nav.parts button.tab.flag::after{content:"";display:inline-block;width:.5rem;height:.5rem;border-radius:50%;background:var(--rubric);margin-left:.45rem;vertical-align:middle}
+.intro{color:var(--ink-soft);max-width:34em;margin:0 0 1.2rem;font-style:italic}
+.hint-bar{margin:1.2rem 0 0;color:var(--ink-soft);font-style:italic;max-width:34em}
 .card{background:var(--vellum);border:1px solid var(--stone-deep);border-radius:3px;padding:1.1rem 1.3rem;margin-bottom:1rem;box-shadow:0 18px 40px -34px rgba(35,31,28,.45)}
 label.q{display:block;font-weight:600;margin-bottom:.2rem}
 .hint{font-size:1.02rem;color:var(--ink-soft);margin:0 0 .5rem;font-style:italic}
@@ -59,8 +81,6 @@ textarea:focus,input:focus,button:focus-visible{outline:2px solid var(--lapis);o
 @media (max-width:620px){.grid2{grid-template-columns:1fr}}
 .grid2 .full{grid-column:1/-1}
 .grid2 label.q{font-size:1.05rem}
-.goal h3{font-weight:500;font-size:1.8rem;margin:0 0 .1rem}
-.goal .tag{font-variant-caps:all-small-caps;letter-spacing:.14em;color:var(--rubric);font-size:1.05rem}
 .row{border-top:1px dashed var(--stone-deep);padding-top:.9rem;margin-top:.9rem}
 .row .rown{font-variant-caps:all-small-caps;letter-spacing:.1em;color:var(--ink-soft);margin-bottom:.4rem}
 .row .rg{display:grid;grid-template-columns:1fr 1fr;gap:.7rem 1rem}
@@ -189,9 +209,20 @@ function h(tag, attrs, ...kids) {
 }
 function fit(el) { if (el.tagName === "TEXTAREA") { el.style.height = "auto"; el.style.height = (el.scrollHeight + 2) + "px"; } }
 
+const wraps = {};
+const sections = [];
+const VIS_KEY = "pastoralplan2-visited";
+const visited = new Set();
+try { JSON.parse(localStorage.getItem(VIS_KEY) || "[]").forEach(x => visited.add(x)); } catch (e) {}
+function saveVisited() { try { localStorage.setItem(VIS_KEY, JSON.stringify(Array.from(visited))); } catch (e) {} }
+let groups = [];
+let booting = true;
+setTimeout(() => { booting = false; }, 500);
+
 function makeField(f, opts) {
   opts = opts || {};
   allKeys.push(f.k);
+  groups.forEach(g => g.push(f.k));
   const id = "f_" + f.k;
   const wrap = h("div", { class: opts.full ? "full" : "" });
   wrap.append(h("label", { class: "q", for: id, text: f.label }));
@@ -203,33 +234,57 @@ function makeField(f, opts) {
   input.dataset.key = f.k;
   input.addEventListener("input", () => { fit(input); setVal(f.k, input.value); });
   els[f.k] = input;
+  wraps[f.k] = wrap;
   wrap.append(input);
   return wrap;
+}
+
+function makeSection(opts) {
+  const det = h("details", { class: "sec", id: opts.id });
+  const left = h("span", { class: "sum-l" });
+  if (opts.num) left.append(h("span", { class: "part-num", text: opts.num }));
+  if (opts.tag) left.append(h("span", { class: "sum-tag", text: opts.tag }));
+  left.append(h("span", { class: "sum-title", text: opts.title }));
+  const badge = h("span", { class: "badge" });
+  det.append(h("summary", {}, left, badge));
+  const body = h("div", { class: "sec-body" });
+  det.append(body);
+  const sec = { id: opts.id, det, badge, body, keys: [], required: [], leaf: !!opts.leaf, tab: null, top: !!opts.top };
+  sections.push(sec);
+  det.addEventListener("toggle", () => {
+    if (!det.open) { visited.add(sec.id); saveVisited(); }
+    else if (sec.top) {
+      sections.forEach(o => { if (o.top && o !== sec && o.det.open) o.det.open = false; });
+      if (!booting) setTimeout(() => det.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    }
+    refresh();
+  });
+  return sec;
 }
 
 function build() {
   const nav = document.getElementById("nav");
   const main = document.getElementById("main");
-  PARTS.forEach(p => {
+  PARTS.forEach((p, idx) => {
+    const sec = makeSection({ id: p.id, num: p.num, title: p.title, top: true, leaf: !p.blocks.some(b => b.kind === "goal") });
     const b = h("button", { class: "tab", type: "button", text: p.num + ": " + p.title });
-    b.addEventListener("click", () => document.getElementById(p.id).scrollIntoView({ behavior: "smooth", block: "start" }));
+    b.addEventListener("click", () => { sec.det.open = true; sec.det.scrollIntoView({ behavior: "smooth", block: "start" }); });
     nav.append(b);
+    sec.tab = b;
+    sec.body.append(h("p", { class: "intro", text: p.intro }));
 
-    const sec = h("section", { class: "part", id: p.id });
-    sec.append(h("div", { class: "part-head" }, h("span", { class: "part-num", text: p.num }), h("h2", { text: p.title })));
-    sec.append(h("p", { class: "intro", text: p.intro }));
-
+    const partKeys = sec.keys;
     p.blocks.forEach(blk => {
       if (blk.kind === "grid") {
+        groups = [partKeys];
         const card = h("div", { class: "card" });
         const g = h("div", { class: "grid2" });
         blk.fields.forEach(f => g.append(makeField(f, { full: f.full })));
-        card.append(g); sec.append(card);
+        card.append(g); sec.body.append(card);
       } else if (blk.kind === "goal") {
-        const card = h("div", { class: "card goal" });
-        card.append(h("div", { class: "tag", text: "Goal " + blk.n }));
-        card.append(h("h3", { text: blk.name }));
-        card.append(makeField({ k: "g" + blk.n + "_goal", label: "Our goal in a sentence", hint: blk.hint, ph: "Write the goal in your own words", area: true }));
+        const gs = makeSection({ id: "goal" + blk.n, tag: "Goal " + blk.n, title: blk.name, leaf: true });
+        groups = [partKeys, gs.keys];
+        gs.body.append(makeField({ k: "g" + blk.n + "_goal", label: "Our goal in a sentence", hint: blk.hint, ph: "Write the goal in your own words", area: true }));
         for (let r = 1; r <= 3; r++) {
           const row = h("div", { class: "row" });
           row.append(h("div", { class: "rown", text: "Objective " + r }));
@@ -239,16 +294,23 @@ function build() {
           rg.append(makeField({ k: k + "_steps", label: "Action steps", ph: "What will be done", area: true }, { full: true }));
           rg.append(makeField({ k: k + "_lead", label: "Who leads it", ph: "Name or role" }));
           rg.append(makeField({ k: k + "_due", label: "Target date", ph: "Month and year" }));
-          row.append(rg); card.append(row);
+          row.append(rg); gs.body.append(row);
         }
-        sec.append(card);
+        // A goal counts as finished once it has a sentence and a first objective.
+        gs.required = ["g" + blk.n + "_goal", "g" + blk.n + "_r1_obj"];
+        sec.required = sec.required.concat(gs.required);
+        sec.body.append(gs.det);
       } else {
+        groups = [partKeys];
         const card = h("div", { class: "card" });
         card.append(makeField(blk));
-        sec.append(card);
+        sec.body.append(card);
       }
     });
-    main.append(sec);
+    groups = [];
+    if (!sec.required.length) sec.required = sec.keys.slice();
+    main.append(sec.det);
+    if (idx === 0) sec.det.open = true;
   });
   const sp = h("span", { class: "spacer" });
   const prog = h("span", { class: "progress", id: "progress" });
@@ -256,6 +318,29 @@ function build() {
   nav.append(sp, prog, st);
 }
 
+function filledIn(k) { return (state[k] || "").trim().length > 0; }
+
+function refresh() {
+  sections.forEach(sec => {
+    const total = sec.required.length;
+    const filled = sec.required.filter(filledIn).length;
+    const left = total - filled;
+    const anyText = sec.keys.some(filledIn);
+    const open = sec.det.open;
+    let st, text;
+    if (left === 0) { st = "done"; text = "Done"; }
+    else if (!open && visited.has(sec.id)) { st = "revisit"; text = left + (left === 1 ? " item left, come back" : " items left, come back"); }
+    else if (!anyText && !visited.has(sec.id)) { st = "new"; text = "Not started"; }
+    else { st = "partial"; text = filled + " of " + total + " answered"; }
+    sec.det.dataset.state = st;
+    sec.badge.textContent = text;
+    if (sec.tab) sec.tab.classList.toggle("flag", st === "revisit");
+    if (sec.leaf) {
+      const flagged = visited.has(sec.id);
+      sec.required.forEach(k => { if (wraps[k]) wraps[k].classList.toggle("skip", flagged && !filledIn(k)); });
+    }
+  });
+}
 
 function setStatus(kind, text) {
   const s = document.getElementById("status");
@@ -268,6 +353,7 @@ function updateProgress() {
   if (!el) return;
   const filled = allKeys.filter(k => (state[k] || "").trim()).length;
   el.textContent = filled + " of " + allKeys.length + " filled";
+  refresh();
 }
 
 function setVal(k, v) {
