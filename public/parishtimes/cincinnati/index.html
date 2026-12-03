@@ -476,7 +476,7 @@ const DATA = {"geo":{"view":{"x":15.7,"y":197.6,"w":795.6,"h":756.9},"counties":
     const k = pxScale();
     landPaths.forEach((el) => el.setAttribute('stroke-width', (el.classList.contains('outline') ? 1.6 : el.classList.contains('river') ? 2 : 0.8) * k));
     clabels.forEach((el) => { el.setAttribute('font-size', 10.5 * k); el.setAttribute('stroke-width', 3 * k); el.style.display = ''; });
-    updateTiles();
+    if (!flying) updateTiles();
     const zoomed = vb.w < BASE.w * 0.12;
     nodes.forEach((g, i) => {
       const p = P[i];
@@ -537,6 +537,24 @@ const DATA = {"geo":{"view":{"x":15.7,"y":197.6,"w":795.6,"h":756.9},"counties":
     vb.cy = Math.min(Math.max(vb.cy, BASE.y), BASE.y + BASE.h);
   }
   function setView(cx, cy, w) { vb = { cx, cy, w }; clampView(); applyView(); }
+  let flying = false, flyTok = 0;
+  function flyTo(cx, cy, w) {
+    const tok = ++flyTok;
+    const a = { ...vb };
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || (Math.abs(a.cx - cx) < 1e-6 && Math.abs(a.cy - cy) < 1e-6 && Math.abs(a.w - w) < 1e-6)) { flying = false; setView(cx, cy, w); return; }
+    const t0 = performance.now(), dur = 450;
+    flying = true;
+    const step = (now) => {
+      if (tok !== flyTok) return;
+      const t = Math.min(1, (now - t0) / dur), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const lw = Math.exp(Math.log(a.w) + (Math.log(w) - Math.log(a.w)) * e);
+      if (t >= 1) flying = false;
+      setView(a.cx + (cx - a.cx) * e, a.cy + (cy - a.cy) * e, lw);
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
   function zoomAt(factor, sx, sy) {
     const r = svg.getBoundingClientRect();
     const k = pxScale();
@@ -569,6 +587,7 @@ const DATA = {"geo":{"view":{"x":15.7,"y":197.6,"w":795.6,"h":756.9},"counties":
   const ptrs = new Map();
   let moved = false, pinchD = 0;
   svg.addEventListener('pointerdown', (e) => {
+    if (flying) { flyTok++; flying = false; }
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     moved = false;
     if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinchD = Math.hypot(a.x - b.x, a.y - b.y); }
@@ -604,10 +623,10 @@ const DATA = {"geo":{"view":{"x":15.7,"y":197.6,"w":795.6,"h":756.9},"counties":
   svg.addEventListener('click', (e) => {
     if (moved) { moved = false; return; }
     const g = e.target.closest ? e.target.closest('.mk') : null;
-    if (g) select(Number(g.dataset.i), false);
+    if (g) select(Number(g.dataset.i), 'map');
   });
   svg.addEventListener('keydown', (e) => {
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('mk')) { e.preventDefault(); select(Number(e.target.dataset.i), false); }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('mk')) { e.preventDefault(); select(Number(e.target.dataset.i), 'map'); }
   });
   window.addEventListener('resize', applyView);
 
@@ -753,8 +772,9 @@ const DATA = {"geo":{"view":{"x":15.7,"y":197.6,"w":795.6,"h":756.9},"counties":
     selected = i;
     if (pan) {
       const p = P[i];
-      const w = vb.w > BASE.w * 0.42 ? BASE.w * 0.3 : vb.w;
-      setView(p.x, p.y, w);
+      // a dot clicked on the map zooms in a little; a list pick shows the area around it
+      const w = pan === 'map' ? Math.min(vb.w, BASE.w * 0.2) : vb.w > BASE.w * 0.42 ? BASE.w * 0.3 : vb.w;
+      flyTo(p.x, p.y, w);
     }
     render();
     const d = panel.querySelector('.row[aria-expanded="true"]');
