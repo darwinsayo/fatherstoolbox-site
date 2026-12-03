@@ -228,7 +228,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <div style="min-width:0;display:flex;flex-direction:column;gap:10px">
       <div class="mapwrap" id="mapwrap">
         <svg id="map" role="group" aria-label="Map of the Diocese of Lexington with every parish marked"></svg>
-        <div class="attr" id="attr">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a></div>
+        <div class="attr" id="attr">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div>
         <div class="popup" id="popup" hidden role="dialog" aria-label="Today's Mass times"></div>
         <div class="controls">
           <div class="btns">
@@ -385,12 +385,11 @@ const DATA = {"geo":{"view":{"x":40,"y":69.9,"w":899.9,"h":741.1},"counties":[{"
     '</g><g id="marks"></g>';
   const marks = svg.querySelector('#marks');
   const landPaths = svg.querySelectorAll('.county, .nbr, .river, .outline');
-  /* ---------- street tiles (CARTO Voyager, built on OpenStreetMap data) ---------- */
+  /* ---------- street tiles (OpenStreetMap standard style) ---------- */
   const FIT = {"ax": 23071.3649, "bx": 270.0044, "ay": 13286.2711, "by": -341.012, "m": 0};
   const tilesG = svg.querySelector('#tiles');
-  const TILE_BASE = 'https://basemaps.cartocdn.com/rastertiles/voyager/';
-  const RET = (window.devicePixelRatio || 1) > 1.25 ? '@2x' : '';
-  let tilesOn = true, tileZ = -1, tilePrune = 0;
+  const TILE_BASE = 'https://tile.openstreetmap.org/';
+    let tilesOn = true, tileZ = -1, tilePrune = 0;
   try { if (localStorage.getItem('pt-streets') === 'off') tilesOn = false; } catch (_) {}
   const D2R = Math.PI / 180;
   const sx_ = (lng) => FIT.ax + FIT.bx * lng;
@@ -431,7 +430,7 @@ const DATA = {"geo":{"view":{"x":40,"y":69.9,"w":899.9,"h":741.1},"counties":[{"
         el.setAttribute('preserveAspectRatio', 'none');
         el.addEventListener('load', () => { el.dataset.ok = '1'; pruneTiles(false); });
         el.addEventListener('error', () => { el.dataset.ok = '1'; });
-        el.setAttribute('href', TILE_BASE + z + '/' + tx + '/' + ty + RET + '.png');
+        el.setAttribute('href', TILE_BASE + z + '/' + tx + '/' + ty + '.png');
         tilesG.appendChild(el);
       }
       el.dataset.want = '1';
