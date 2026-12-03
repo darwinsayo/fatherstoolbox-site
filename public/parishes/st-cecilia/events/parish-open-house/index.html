@@ -230,7 +230,9 @@ const s=f.querySelector('.form-status'),b=f.querySelector('button');
 f.addEventListener('submit',async e=>{e.preventDefault();s.className='form-status';
 if(+f.adults.value+ +f.children.value<1){s.classList.add('err');s.textContent='Please tell us how many are coming.';return}
 s.textContent='Sending\u2026';b.disabled=true;
-try{const r=await fetch(f.action,{method:'POST',body:new FormData(f)});if(!r.ok)throw 0;
+try{const r=await fetch(f.action,{method:'POST',body:new FormData(f)});
+if(r.status===409){s.classList.add('ok');s.innerHTML='We already have your RSVP, so there is no need to send it again. Thank you! To change it, please call <a href="tel:+18593634311">(859)&nbsp;363-4311</a> or email <a href="mailto:secretary@stcindependence.org">secretary@stcindependence.org</a>.';b.disabled=false;return}
+if(!r.ok)throw 0;
 f.reset();window.rsvpTally&&rsvpTally(1);s.classList.add('ok');s.textContent='Thank you. Your Open House RSVP has been received. We look forward to seeing you on December 13. God bless you.'}
 catch{s.classList.add('err');s.textContent='Sorry, something went wrong. Please try again in a moment.'}
 b.disabled=false});

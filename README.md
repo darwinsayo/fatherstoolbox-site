@@ -101,6 +101,8 @@ RSVPs post to `functions/api/rsvp.js`, which stores them in a Cloudflare D1 data
 
 Headcount forms: a form that sends `adults` and `children` (the Open House) has its total saved as `attending`, and the adults, children, phone and dietary note saved as lines in `note`. Email is optional for the events listed in `EMAIL_OPTIONAL` in `rsvp.js`.
 
+Duplicate RSVPs: before saving, `rsvp.js` compares the reply with the ones already saved for the same parish and event. A reply with the same email (any case), the same phone (any formatting), or the same name ("The Smith Family" = "Smith") is not saved, unless the two give different emails or different phones (two households that share a name). The form then gets status 409, and the Open House page says the RSVP is already in and gives the office phone and email for changes. Check it with `node tests/rsvp.test.mjs`.
+
 ## Open House headcount (private)
 `/admin/openhouse/` (not linked anywhere, `noindex`) shows the Father Harry's Open House RSVPs: people coming, adults, children, the allergy and dietary list, every reply with a Remove button for duplicates, and a CSV download. It uses the same `ADMIN_PASSWORD` secret as the raffle page. The API is `functions/api/admin/openhouse.js`.
 
