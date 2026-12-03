@@ -85,6 +85,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 #cmap svg#map.drag { cursor: grabbing; }
 #cmap .county { fill: var(--land); stroke: var(--navy); stroke-opacity: 0.3; }
 #cmap .nbr { fill: var(--out); stroke: #D5CBB9; }
+#cmap .mask { display: none; fill: #efeadf; fill-opacity: 0.58; fill-rule: evenodd; pointer-events: none; }
+#cmap svg#map.tiled .mask { display: inline; }
+#cmap svg#map.tiled .nbr, #cmap svg#map.tiled .river { display: none; }
+#cmap svg#map.tiled .county { fill: transparent; stroke-opacity: 0.4; }
+#cmap svg#map.tiled .clabel { fill-opacity: 0.8; stroke: #FFFFFF; stroke-opacity: 0.9; stroke-linejoin: round; paint-order: stroke; }
+#cmap .attr { position: absolute; right: 0; bottom: 0; z-index: 4; max-width: 60%; background: rgba(255, 255, 255, 0.82); color: var(--soft); font-size: 11px; line-height: 1.35; padding: 2px 6px; border-top-left-radius: 3px; }
+#cmap .attr a { color: inherit; text-decoration: underline; }
+#cmap .attr[hidden] { display: none; }
 #cmap .river { fill: none; stroke: var(--river); stroke-opacity: 0.9; stroke-linejoin: round; }
 #cmap .outline { fill: none; stroke: var(--navy); stroke-opacity: 0.85; stroke-linejoin: round; }
 #cmap .starkey { width: 12px; text-align: center; font-size: 11px; color: var(--soft); }
@@ -220,6 +228,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <div style="min-width:0;display:flex;flex-direction:column;gap:10px">
       <div class="mapwrap" id="mapwrap">
         <svg id="map" role="group" aria-label="Map of the Diocese of Kansas City-St. Joseph with every parish marked"></svg>
+        <div class="attr" id="attr">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a></div>
         <div class="popup" id="popup" hidden role="dialog" aria-label="Today's Mass times"></div>
         <div class="controls">
           <div class="btns">
@@ -227,6 +236,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <button class="sq" id="zout" aria-label="Zoom out">&minus;</button>
           </div>
           <button id="vmetro">Kansas City area</button>
+          <button id="vtiles" aria-pressed="true" title="Show or hide streets and town names">Streets: on</button>
           <button id="vall">Whole diocese</button>
         </div>
         <div class="legend" aria-label="Map key">
@@ -368,15 +378,76 @@ const DATA = {"geo":{"view":{"x":40,"y":40,"w":900,"h":1282.9},"counties":[{"nam
   const BASE = { x: V.x - 30, y: V.y - 30, w: V.w + 60, h: V.h + 60 };
   let vb = { cx: BASE.x + BASE.w / 2, cy: BASE.y + BASE.h / 2, w: BASE.w };
   svg.innerHTML =
-    '<g id="land">' +
+    '<g id="tiles"></g><g id="land">' +
     '<path class="nbr" d="' + DATA.geo.neighbors + '"/>' +
     DATA.geo.counties.map((c) => '<path class="county" d="' + c.d + '"><title>' + c.name + ' County</title></path>').join('') +
     '<path class="river" d="' + DATA.geo.river + '"/>' +
+    '<path class="mask" d="M-100000 -100000H100000V100000H-100000Z' + DATA.geo.dioceseOutline + '"/>' +
     '<path class="outline" d="' + DATA.geo.dioceseOutline + '"/>' +
     DATA.geo.counties.map((c) => '<text class="clabel" x="' + c.cx + '" y="' + c.cy + '">' + c.name + (SEATS[c.name] ? '<tspan class="seat" x="' + c.cx + '" dy="1.3em">\u2605 ' + SEATS[c.name] + '</tspan>' : '') + '</text>').join('') +
     '</g><g id="marks"></g>';
   const marks = svg.querySelector('#marks');
   const landPaths = svg.querySelectorAll('.county, .nbr, .river, .outline');
+  /* ---------- street tiles (CARTO Voyager, built on OpenStreetMap data) ---------- */
+  const FIT = {"ax": 32403.5074, "bx": 337.9365, "ay": 17716.0505, "by": -435.5278, "m": 0};
+  const tilesG = svg.querySelector('#tiles');
+  const TILE_BASE = 'https://basemaps.cartocdn.com/rastertiles/voyager/';
+  const RET = (window.devicePixelRatio || 1) > 1.25 ? '@2x' : '';
+  let tilesOn = true, tileZ = -1, tilePrune = 0;
+  try { if (localStorage.getItem('pt-streets') === 'off') tilesOn = false; } catch (_) {}
+  const D2R = Math.PI / 180;
+  const sx_ = (lng) => FIT.ax + FIT.bx * lng;
+  const sy_ = (lat) => FIT.ay + FIT.by * (FIT.m ? Math.log(Math.tan(Math.PI / 4 + lat * D2R / 2)) : lat);
+  const lat_ = (y) => { const v = (y - FIT.ay) / FIT.by; return FIT.m ? (2 * Math.atan(Math.exp(v)) - Math.PI / 2) / D2R : v; };
+  const tx2lng = (x, n) => x / n * 360 - 180;
+  const ty2lat = (y, n) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) / D2R;
+  const lng2tx = (lng, n) => Math.floor((lng + 180) / 360 * n);
+  const lat2ty = (lat, n) => { const r = lat * D2R; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n); };
+  function pruneTiles(force) {
+    const all = [...tilesG.children];
+    if (!force && all.some((el) => el.dataset.want === '1' && el.dataset.ok !== '1')) return;
+    all.forEach((el) => { if (el.dataset.want !== '1') el.remove(); });
+  }
+  function updateTiles() {
+    svg.classList.toggle('tiled', tilesOn);
+    const attr = $('attr'); if (attr) attr.hidden = !tilesOn;
+    if (!tilesOn) { tilesG.textContent = ''; tileZ = -1; return; }
+    const r = svg.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const a = r.width / r.height, w = vb.w, h = vb.w / a;
+    const x0 = vb.cx - w / 2 - w * 0.12, x1 = vb.cx + w / 2 + w * 0.12, y0 = vb.cy - h / 2 - h * 0.12, y1 = vb.cy + h / 2 + h * 0.12;
+    const lngPx = Math.abs(FIT.bx) * r.width / w;
+    const z = Math.max(4, Math.min(17, Math.ceil(Math.log2(lngPx * 360 / 256) - 0.3)));
+    const n = Math.pow(2, z);
+    const tx0 = Math.max(0, lng2tx((x0 - FIT.ax) / FIT.bx, n)), tx1 = Math.min(n - 1, lng2tx((x1 - FIT.ax) / FIT.bx, n));
+    const ty0 = Math.max(0, lat2ty(lat_(FIT.by > 0 ? y1 : y0), n)), ty1 = Math.min(n - 1, lat2ty(lat_(FIT.by > 0 ? y0 : y1), n));
+    const have = new Map();
+    [...tilesG.children].forEach((el) => { have.set(el.dataset.k, el); el.dataset.want = '0'; });
+    if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > 80) return;
+    const k = pxScale();
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      const key = z + '/' + tx + '/' + ty;
+      let el = have.get(key);
+      if (!el) {
+        el = document.createElementNS(NS, 'image');
+        el.dataset.k = key;
+        el.setAttribute('preserveAspectRatio', 'none');
+        el.addEventListener('load', () => { el.dataset.ok = '1'; pruneTiles(false); });
+        el.addEventListener('error', () => { el.dataset.ok = '1'; });
+        el.setAttribute('href', TILE_BASE + z + '/' + tx + '/' + ty + RET + '.png');
+        tilesG.appendChild(el);
+      }
+      el.dataset.want = '1';
+      const xa = sx_(tx2lng(tx, n)), xb = sx_(tx2lng(tx + 1, n)), ya = sy_(ty2lat(ty, n)), yb = sy_(ty2lat(ty + 1, n));
+      const o = 0.5 * k;
+      el.setAttribute('x', Math.min(xa, xb) - o / 2); el.setAttribute('y', Math.min(ya, yb) - o / 2);
+      el.setAttribute('width', Math.abs(xb - xa) + o); el.setAttribute('height', Math.abs(yb - ya) + o);
+    }
+    tileZ = z;
+    pruneTiles(false);
+    clearTimeout(tilePrune);
+    tilePrune = setTimeout(() => pruneTiles(true), 2500);
+  }
   const clabels = svg.querySelectorAll('.clabel');
   const nodes = P.map((p, i) => {
     const g = document.createElementNS(NS, 'g');
@@ -402,7 +473,8 @@ const DATA = {"geo":{"view":{"x":40,"y":40,"w":900,"h":1282.9},"counties":[{"nam
     svg.setAttribute('viewBox', [vb.cx - w / 2, vb.cy - h / 2, w, h].join(' '));
     const k = pxScale();
     landPaths.forEach((el) => el.setAttribute('stroke-width', (el.classList.contains('outline') ? 1.6 : el.classList.contains('river') ? 2 : 0.8) * k));
-    clabels.forEach((el) => { el.setAttribute('font-size', 10.5 * k); el.style.display = ''; });
+    clabels.forEach((el) => { el.setAttribute('font-size', 10.5 * k); el.setAttribute('stroke-width', 3 * k); el.style.display = ''; });
+    updateTiles();
     const zoomed = vb.w < BASE.w * 0.12;
     nodes.forEach((g, i) => {
       const p = P[i];
@@ -484,6 +556,10 @@ const DATA = {"geo":{"view":{"x":40,"y":40,"w":900,"h":1282.9},"counties":[{"nam
   }
   $('zin').onclick = () => { const r = svg.getBoundingClientRect(); zoomAt(0.6, r.left + r.width / 2, r.top + r.height / 2); };
   $('zout').onclick = () => { const r = svg.getBoundingClientRect(); zoomAt(1 / 0.6, r.left + r.width / 2, r.top + r.height / 2); };
+  const tbtn = $('vtiles');
+  function syncTilesBtn() { tbtn.textContent = tilesOn ? 'Streets: on' : 'Streets: off'; tbtn.setAttribute('aria-pressed', String(tilesOn)); }
+  tbtn.onclick = () => { tilesOn = !tilesOn; try { localStorage.setItem('pt-streets', tilesOn ? 'on' : 'off'); } catch (_) {} syncTilesBtn(); updateTiles(); };
+  syncTilesBtn();
   $('vall').onclick = viewAll;
   $('vmetro').onclick = viewMetro;
 
