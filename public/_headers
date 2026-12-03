@@ -13,3 +13,5 @@
 /api/pastoralplan2-input
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-store
+/parishes/st-cecilia/events/advent-lessons-carols/lectors/*
+  X-Robots-Tag: noindex, nofollow
