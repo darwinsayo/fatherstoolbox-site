@@ -2,11 +2,12 @@
 *{box-sizing:border-box}
 body{margin:0;font-family:var(--sans);color:var(--ink);background:#fff}
 a{color:inherit}
-.top{position:relative;height:296px;text-align:center;background:#fff}
-.logo{position:absolute;left:50%;top:0;width:101px;height:81px;margin-left:-50px;object-fit:contain}
-.name{margin:0;position:absolute;top:84px;left:0;right:0;font:400 53px/62px var(--serif);color:var(--navy)}
+.top{position:fixed;top:0;left:0;right:0;z-index:100;height:296px;text-align:center;background:#fff;transition:height .28s ease,box-shadow .28s ease}
+body{padding-top:296px}
+.logo{position:absolute;left:50%;top:0;width:101px;height:81px;margin-left:-50px;object-fit:contain;transition:all .28s ease}
+.name{margin:0;position:absolute;top:84px;left:0;right:0;font:400 53px/62px var(--serif);color:var(--navy);transition:all .28s ease}
 .name a{text-decoration:none}
-.sub{position:absolute;top:152px;left:0;right:0;margin:0;font-size:26px;line-height:44px}
+.sub{position:absolute;top:152px;left:0;right:0;margin:0;font-size:26px;line-height:44px;transition:opacity .2s ease}
 .login{position:absolute;right:256px;top:84px;display:flex;align-items:center;gap:10px;color:var(--navy);font-size:14px;text-decoration:none}
 .search{position:absolute;right:249px;top:191px;width:227px;height:46px;border:1px solid #666;display:flex;align-items:center;gap:10px;padding:0 12px}
 .search input{border:0;outline:0;font:16px var(--sans);width:100%;background:transparent}
@@ -145,4 +146,17 @@ footer{background:#2b2b2b;color:#aaa;padding:50px 0 18px;font-size:12px}
  .plife{flex-direction:column}.plife img{max-width:100%;width:100%}
  .cform{flex-direction:column}.cform iframe{max-width:100%;width:100%}.cform form{width:100%}
  .plain h2{font-size:30px}
+}
+
+/* ---- sticky header that shrinks on scroll (desktop) ---- */
+.top.shrunk{height:100px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.top.shrunk .logo{top:7px;width:46px;height:37px;margin-left:0;left:calc(50% - 215px)}
+.top.shrunk .name{top:6px;font-size:30px;line-height:38px}
+.top.shrunk .sub,.top.shrunk .search{opacity:0;pointer-events:none}
+.top.shrunk .login{top:14px}
+.login{transition:top .28s ease}
+.search{transition:opacity .2s ease}
+@media(max-width:900px){
+ .top{position:static!important;height:auto!important;box-shadow:none!important}
+ body{padding-top:0}
 }
