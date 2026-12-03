@@ -228,7 +228,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <div style="min-width:0;display:flex;flex-direction:column;gap:10px">
       <div class="mapwrap" id="mapwrap">
         <svg id="map" role="group" aria-label="Map of the Diocese of Oakland with every parish marked"></svg>
-        <div class="attr" id="attr">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div>
+        <div class="attr" id="attr">Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div>
         <div class="popup" id="popup" hidden role="dialog" aria-label="Today's Mass times"></div>
         <div class="controls">
           <div class="btns">
@@ -391,10 +391,11 @@ const DATA = {"geo":{"view":{"x":40,"y":40,"w":900,"h":756.0},"counties":[{"name
     '</g><g id="marks"></g>';
   const marks = svg.querySelector('#marks');
   const landPaths = svg.querySelectorAll('.county, .nbr, .river, .outline');
-  /* ---------- street tiles (OpenStreetMap standard style) ---------- */
+  /* ---------- street tiles (Esri Light Gray Canvas: muted base with roads, water and a few labels) ---------- */
   const FIT = {"ax": 113294.0159, "bx": 924.9605, "ay": 44626.8718, "by": -1170.2591, "m": 0};
   const tilesG = svg.querySelector('#tiles');
-  const TILE_BASE = 'https://tile.openstreetmap.org/';
+  const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
+  const LAYERS = [['World_Light_Gray_Base', 1], ['World_Light_Gray_Reference', 1]];
     let tilesOn = true, tileZ = -1, tilePrune = 0;
   try { if (localStorage.getItem('pt-streets') === 'off') tilesOn = false; } catch (_) {}
   const D2R = Math.PI / 180;
@@ -419,31 +420,34 @@ const DATA = {"geo":{"view":{"x":40,"y":40,"w":900,"h":756.0},"counties":[{"name
     const a = r.width / r.height, w = vb.w, h = vb.w / a;
     const x0 = vb.cx - w / 2 - w * 0.12, x1 = vb.cx + w / 2 + w * 0.12, y0 = vb.cy - h / 2 - h * 0.12, y1 = vb.cy + h / 2 + h * 0.12;
     const lngPx = Math.abs(FIT.bx) * r.width / w;
-    const z = Math.max(4, Math.min(17, Math.ceil(Math.log2(lngPx * 360 / 256) - 0.3)));
+    const z = Math.max(4, Math.min(16, Math.ceil(Math.log2(lngPx * 360 / 256) - 0.3)));
     const n = Math.pow(2, z);
     const tx0 = Math.max(0, lng2tx((x0 - FIT.ax) / FIT.bx, n)), tx1 = Math.min(n - 1, lng2tx((x1 - FIT.ax) / FIT.bx, n));
     const ty0 = Math.max(0, lat2ty(lat_(FIT.by > 0 ? y1 : y0), n)), ty1 = Math.min(n - 1, lat2ty(lat_(FIT.by > 0 ? y0 : y1), n));
     const have = new Map();
     [...tilesG.children].forEach((el) => { have.set(el.dataset.k, el); el.dataset.want = '0'; });
-    if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > 80) return;
+    if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > 60) return;
     const k = pxScale();
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
-      const key = z + '/' + tx + '/' + ty;
-      let el = have.get(key);
-      if (!el) {
-        el = document.createElementNS(NS, 'image');
-        el.dataset.k = key;
-        el.setAttribute('preserveAspectRatio', 'none');
-        el.addEventListener('load', () => { el.dataset.ok = '1'; pruneTiles(false); });
-        el.addEventListener('error', () => { el.dataset.ok = '1'; });
-        el.setAttribute('href', TILE_BASE + z + '/' + tx + '/' + ty + '.png');
-        tilesG.appendChild(el);
-      }
-      el.dataset.want = '1';
       const xa = sx_(tx2lng(tx, n)), xb = sx_(tx2lng(tx + 1, n)), ya = sy_(ty2lat(ty, n)), yb = sy_(ty2lat(ty + 1, n));
       const o = 0.5 * k;
-      el.setAttribute('x', Math.min(xa, xb) - o / 2); el.setAttribute('y', Math.min(ya, yb) - o / 2);
-      el.setAttribute('width', Math.abs(xb - xa) + o); el.setAttribute('height', Math.abs(yb - ya) + o);
+      LAYERS.forEach((L) => {
+        const key = L[0] + '/' + z + '/' + tx + '/' + ty;
+        let el = have.get(key);
+        if (!el) {
+          el = document.createElementNS(NS, 'image');
+          el.dataset.k = key;
+          el.setAttribute('preserveAspectRatio', 'none');
+          el.setAttribute('opacity', L[1]);
+          el.addEventListener('load', () => { el.dataset.ok = '1'; pruneTiles(false); });
+          el.addEventListener('error', () => { el.dataset.ok = '1'; });
+          el.setAttribute('href', ESRI + L[0] + '/MapServer/tile/' + z + '/' + ty + '/' + tx);
+          tilesG.appendChild(el);
+        }
+        el.dataset.want = '1';
+        el.setAttribute('x', Math.min(xa, xb) - o / 2); el.setAttribute('y', Math.min(ya, yb) - o / 2);
+        el.setAttribute('width', Math.abs(xb - xa) + o); el.setAttribute('height', Math.abs(yb - ya) + o);
+      });
     }
     tileZ = z;
     pruneTiles(false);
