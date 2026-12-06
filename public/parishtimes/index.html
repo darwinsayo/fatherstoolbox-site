@@ -69,6 +69,11 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 #ptv .tile:hover .go { background: var(--cream); }
 #ptv .note { margin: 28px 0 0; color: var(--soft); font-size: 15px; max-width: 70ch; }
 #ptv .crumb { margin: 0 0 14px; font-size: 15px; }
+/* Design pass, December 2026: the text sits on its own soft ground, so map lines never run through it. */
+#ptv .tile .veil { display: none; }
+#ptv .tile .txt { padding-top: 56px; background: linear-gradient(to top, rgba(241, 236, 225, 0.98) 0, rgba(241, 236, 225, 0.94) calc(100% - 56px), rgba(241, 236, 225, 0) 100%); }
+#ptv .tile .meta { text-wrap: balance; }
+#ptv .tile .go { margin-top: 12px; }
 #ptv .crumb a { color: var(--navy); font-weight: 600; text-decoration: none; border-bottom: 2px solid var(--gold); padding-bottom: 1px; }
 </style>
 <div id="ptv"><div class="wrap">

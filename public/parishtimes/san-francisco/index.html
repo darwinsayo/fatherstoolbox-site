@@ -205,6 +205,92 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 #cmap .clock .pv { color: #8A6A2A; }
 @media (max-width: 900px) { #cmap header { padding: 0; } }
 
+/* ---------- Design pass, December 2026: layout and legibility only, no data ---------- */
+/* The site-wide form and footer styles were leaking into the map. */
+#cmap footer { background: none; max-width: 72ch; }
+#cmap select, #cmap input[type="time"] { width: auto; }
+#cmap select { padding-right: 28px; background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%231e3a6e' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center; }
+#cmap .timebar label { display: inline; font-size: 14px; font-variant-caps: normal; letter-spacing: 0; color: var(--soft); }
+/* Map buttons: one quiet row along the top, zoom stacked at the right, so the map stays clear. */
+#cmap .controls { left: 10px; right: 10px; top: 10px; z-index: 5; flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 6px; padding-right: 44px; min-height: 72px; pointer-events: none; }
+#cmap .controls > * { pointer-events: auto; }
+#cmap .controls > button { min-height: 34px; padding: 5px 11px; font-size: 13.5px; background: rgba(255, 255, 255, 0.95); box-shadow: 0 1px 2px rgba(30, 45, 69, 0.14); }
+#cmap .controls > button:hover { background: #fff; }
+#cmap .controls #vtiles { order: 3; }
+#cmap .controls .btns { position: absolute; top: 0; right: 0; flex-direction: column; gap: 0; box-shadow: 0 1px 2px rgba(30, 45, 69, 0.14); border-radius: 3px; }
+#cmap .controls .btns .sq { background: rgba(255, 255, 255, 0.95); }
+#cmap .controls .btns .sq:first-child { border-radius: 3px 3px 0 0; }
+#cmap .controls .btns .sq:last-child { border-radius: 0 0 3px 3px; margin-top: -1px; }
+/* Map key: folds away. It starts closed on phones. */
+#cmap .legend { display: block; padding: 0; gap: 0; background: rgba(255, 255, 255, 0.95); box-shadow: 0 1px 2px rgba(30, 45, 69, 0.14); z-index: 4; }
+#cmap .legend summary { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 11px; cursor: pointer; list-style: none; font-size: 13.5px; font-weight: 600; color: var(--navy); }
+#cmap .legend summary::-webkit-details-marker { display: none; }
+#cmap .legend summary::after { content: ""; width: 7px; height: 7px; margin: 0 2px 3px auto; border-right: 1.6px solid currentColor; border-top: 1.6px solid currentColor; transform: rotate(-45deg); }
+#cmap .legend[open] summary::after { transform: rotate(135deg); margin-bottom: 5px; }
+#cmap .legend[open] summary { border-bottom: 1px solid var(--rule); margin-bottom: 7px; }
+#cmap .legend summary:focus-visible { outline: 2px solid var(--navy-2); outline-offset: 2px; }
+#cmap .legend > div { padding: 0 11px; margin-bottom: 4px; }
+#cmap .legend > div:last-child { margin-bottom: 9px; }
+/* Dots: only a Mass or confession happening now pulses; unverified parishes step back. */
+#cmap .mk.st-soon .core, #cmap .mk.st-soon .pulse { animation: none; }
+#cmap .mk.st-none .core { transform: scale(0.8); stroke-opacity: 0.6; }
+#cmap svg#map.tiled .clabel { fill-opacity: 0.62; }
+#cmap svg#map.mm .mk.sel text { display: none !important; }
+/* Popup: clearer order of name, day and times. */
+#cmap .popup { width: 268px; padding: 12px 14px 14px; border-radius: 6px; box-shadow: 0 1px 2px rgba(30, 45, 69, 0.14), 0 14px 34px rgba(30, 45, 69, 0.24); }
+#cmap .popup h3 { font-size: 21px; margin: 0 30px 2px 0; text-wrap: balance; }
+#cmap .popup .pt { font-size: 14.5px; margin: 0 0 9px; padding-bottom: 9px; border-bottom: 1px solid var(--rule); }
+#cmap .popup .day { font-size: 14.5px; color: var(--soft); margin: 0 0 7px; }
+#cmap .popup .chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+#cmap .chip { text-align: center; padding: 5px 4px; font-size: 14.5px; line-height: 1.25; background: #fff; }
+#cmap .chip small { line-height: 1.2; }
+#cmap .chip.past { opacity: 1; color: #7a7168; background: transparent; border-style: dashed; font-weight: 500; }
+#cmap .chip.past small { color: inherit; }
+#cmap .chip.next { background: var(--navy); border-color: var(--navy); color: #fff; }
+#cmap .chip.now { background: var(--red); border-color: var(--red); color: #fff; }
+#cmap .chip.next small, #cmap .chip.now small { color: rgba(255, 255, 255, 0.86); }
+#cmap .chip.next::before, #cmap .chip.now::before { display: block; font-size: 12.5px; font-weight: 500; letter-spacing: 0.08em; font-variant-caps: all-small-caps; line-height: 1.05; color: rgba(255, 255, 255, 0.86); }
+#cmap .chip.next::before { content: "Next"; }
+#cmap .chip.now::before { content: "Now"; }
+#cmap .popup .x { top: 6px; right: 6px; width: 32px; min-height: 32px; border-color: transparent; background: none; font-size: 20px; line-height: 1; color: var(--soft); }
+#cmap .popup .x:hover { background: var(--cream); border-color: var(--rule); }
+/* List: a purple bar marks what is on now or soon, in place of a purple box around every row. */
+#cmap .row { border-radius: 4px; }
+#cmap .row.red { border-color: var(--rule); box-shadow: inset 4px 0 0 var(--red); padding-left: 15px; }
+#cmap .row.red .when em { color: var(--red); }
+#cmap .row .when { font-size: 15px; }
+#cmap .row .when em { font-size: 13.5px; }
+#cmap .row[aria-expanded="true"] { border-color: var(--gold); }
+/* Parish card: links you can tap, and today's row marked. */
+#cmap .card .links { gap: 8px; margin: 0 0 12px; }
+#cmap .card .links a { display: inline-flex; align-items: center; min-height: 36px; padding: 5px 12px; border: 1px solid var(--rule); border-radius: 3px; background: #fff; }
+#cmap .card .links a:hover { border-color: var(--gold); background: var(--cream); }
+#cmap .card .links a:first-child { background: var(--navy); border-color: var(--navy); color: #fff; }
+#cmap .card .links a:first-child:hover { background: var(--navy-2); }
+#cmap .card .close { border-color: transparent; background: none; font-size: 22px; line-height: 1; color: var(--soft); margin: -4px -6px 0 8px; }
+#cmap .card .close:hover { background: var(--cream); border-color: var(--rule); }
+#cmap table.sched tr.today td { font-weight: 600; }
+#cmap table.sched tr.today td:first-child { color: var(--red); font-weight: 700; box-shadow: inset 3px 0 0 var(--red); padding-left: 8px; width: 56px; }
+#cmap table.sched tr.today .tag { font-weight: 400; }
+#cmap .cm-curated { max-width: none; }
+#cmap .cm-curated h2, #cmap .cm-curated p { max-width: 76ch; }
+@media (max-width: 900px) { #cmap .mapwrap { height: 68vh; min-height: 420px; } }
+@media (max-width: 560px) {
+  /* On a phone the popup docks to the bottom of the map so it never hides the buttons or the dot. */
+  #cmap .popup { left: 8px !important; right: 8px; top: auto !important; bottom: 26px; width: auto; max-width: none; padding: 10px 12px 12px; }
+  #cmap .popup .pt { border-bottom: 0; padding-bottom: 0; margin-bottom: 6px; }
+  #cmap .popup .chips { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  #cmap .popup:not([hidden]) ~ .legend { display: none; }
+  #cmap .legend { bottom: 26px; left: 8px; }
+  #cmap .attr { max-width: 100%; font-size: 10px; white-space: nowrap; }
+  #cmap .controls { left: 8px; right: 8px; top: 8px; }
+  #cmap .cm-curated { padding: 18px 18px; }
+  #cmap .controls > button { padding: 5px 9px; font-size: 13px; }
+  /* time preview: the two labels on one line, the three controls on the next */
+  #cmap .timebar::before { content: ""; flex: 1 0 100%; height: 0; order: 1; margin-top: -8px; }
+  #cmap .timebar select, #cmap .timebar input, #cmap .timebar button { order: 2; }
+}
+
 </style>
 <div id="cmap">
 
@@ -239,13 +325,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           <button id="vtiles" aria-pressed="true" title="Show or hide streets and town names">Streets: on</button>
           <button id="vall">Whole archdiocese</button>
         </div>
-        <div class="legend" aria-label="Map key">
+        <details class="legend" id="legend" open>
+          <summary>Map key</summary>
           <div><span class="dot r"></span><span id="lg-red">Hearing confessions now, or within 2 hours</span></div>
           <div><span class="dot g"></span>Later today, more than 2 hours away</div>
           <div><span class="dot x"></span>Done for today, next time in the list</div>
           <div><span class="dot h"></span>Times not verified</div>
           <div><span class="starkey">&#9733;</span>County seat</div>
-        </div>
+        </details>
       </div>
       <div class="timebar">
         <span id="tlabel">Live, Pacific time</span>
@@ -584,6 +671,7 @@ const DATA = {"geo":{"view":{"x":40,"y":40,"w":900,"h":1519.5},"counties":[{"nam
   function syncTilesBtn() { tbtn.textContent = tilesOn ? 'Streets: on' : 'Streets: off'; tbtn.setAttribute('aria-pressed', String(tilesOn)); }
   tbtn.onclick = () => { tilesOn = !tilesOn; try { localStorage.setItem('pt-streets', tilesOn ? 'on' : 'off'); } catch (_) {} syncTilesBtn(); updateTiles(); };
   syncTilesBtn();
+  if (window.matchMedia('(max-width: 900px)').matches) $('legend').open = false;
   $('vall').onclick = viewAll;
   $('vmetro').onclick = viewMetro;
 
@@ -636,16 +724,18 @@ const DATA = {"geo":{"view":{"x":40,"y":40,"w":900,"h":1519.5},"counties":[{"nam
 
   /* ---------- panel ---------- */
   let selected = null;
+  let zsig = '';
   const panel = $('panel');
   function scheduleTable(p, mode) {
     const mm = mode ? mode === 'mass' : M();
     const byDay = [[], [], [], [], [], [], []];
     (mode ? (mode === 'mass' ? p.mass : p.conf) : list(p)).forEach((s) => byDay[s[0]].push(s));
     const rows = [];
+    const today = current().c0.dow;
     for (let d = 0; d < 7; d++) {
       if (!byDay[d].length) continue;
       const cells = byDay[d].sort((a, b) => a[1] - b[1]).map((s) => { const tg = [s[3] ? TAGS[s[3]] : '', s[4] || ''].filter(Boolean).join(' \u00b7 '); return '<div>' + (mm ? t12(s[1]) : range(s[1], s[2])) + (tg ? '<span class="tag">' + esc(tg) + '</span>' : '') + '</div>'; }).join('');
-      rows.push('<tr><td>' + DAYS[d] + '</td><td>' + cells + '</td></tr>');
+      rows.push('<tr' + (d === today ? ' class="today"' : '') + '><td>' + DAYS[d] + '</td><td>' + cells + '</td></tr>');
     }
     return rows.length ? '<table class="sched"><tbody>' + rows.join('') + '</tbody></table>' : '';
   }
@@ -722,6 +812,10 @@ const DATA = {"geo":{"view":{"x":40,"y":40,"w":900,"h":1519.5},"counties":[{"nam
         : 'Nothing is posted in the next few weeks.';
       sub.textContent = 'None in progress or starting within two hours. Every parish’s next time is listed below.';
     }
+    svg.classList.toggle('mm', M());
+    // draw the dots that matter most on top: now, then soon, later, done, unverified
+    { const sig = sts.map((s) => s.state[0] + s.state[1]).join('');
+      if (sig !== zsig) { zsig = sig; const rk = { none: 0, done: 1, later: 2, soon: 3, now: 4 }; nodes.map((g, i) => [rk[sts[i].state] || 0, i, g]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach((x) => marks.appendChild(x[2])); } }
     $('lg-red').textContent = M() ? 'Mass in progress, or starting within 2 hours' : 'Hearing confessions now, or within 2 hours';
     $('foot').textContent = M()
       ? 'Weekday Masses change often and holy days of obligation have their own schedules, so call ahead if you are making a trip. A Mass is shown as in progress for about 35 minutes on weekdays and an hour on Sundays and Saturday evenings.'
