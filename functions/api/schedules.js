@@ -16,7 +16,7 @@ export const MAX_TOTAL = 900000;        // bytes of JSON for a whole schedule (D
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex" } });
 
-async function authorized(request, env) {
+export async function authorized(request, env) {
   const given = request.headers.get("x-admin-password") || "";
   const secret = env.ADMIN_PASSWORD || "";
   if (!secret) return "not-configured";

@@ -27,8 +27,8 @@ h1{font-weight:500;font-size:clamp(2.2rem,6vw,3.2rem);line-height:1.05;margin:0 
 h2{font-weight:500;font-size:1.6rem;margin:0 0 .4rem}
 label.q{display:block;font-weight:600;margin:1.1rem 0 .2rem}
 .hint{font-size:1.05rem;color:var(--ink-soft);font-style:italic;margin:0 0 .4rem}
-input[type="text"],input[type="email"],input[type="tel"]{width:100%;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--stone-deep);border-radius:3px;padding:.6rem .75rem;min-height:48px}
-input:focus,textarea:focus,button:focus-visible,label.tick:focus-within{outline:2px solid var(--lapis);outline-offset:1px}
+input[type="text"],input[type="email"],input[type="tel"],input[type="password"]{width:100%;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--stone-deep);border-radius:3px;padding:.6rem .75rem;min-height:48px}
+input:focus,button:focus-visible,label.tick:focus-within{outline:2px solid var(--lapis);outline-offset:1px}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:0 1rem}
 label.tick{display:flex;gap:.6rem;align-items:center;min-height:44px;cursor:pointer;border-radius:3px;padding:0 .3rem}
 label.tick input{width:22px;height:22px;accent-color:var(--wine);flex:none}
@@ -51,6 +51,9 @@ button.primary[disabled]{opacity:.6;cursor:default}
 #thanks{display:none;text-align:center}
 #thanks.show{display:block}
 #thanks h2{font-size:2rem}
+.btnlink{display:inline-block;font-weight:600;padding:.6rem 1.3rem;border-radius:3px;background:var(--wine);color:var(--vellum);text-decoration:none}
+.btnlink:hover{background:var(--wine-deep)}
+.err a{color:var(--wine);font-weight:600}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .foot{color:var(--ink-soft);font-style:italic;font-size:1.05rem;margin-top:1.2rem}
 @media(max-width:560px){.day{grid-template-columns:1fr}.dname{padding-top:0}}
@@ -62,6 +65,7 @@ button.primary[disabled]{opacity:.6;cursor:default}
     <p class="eyebrow" id="parish">Extraordinary Ministers and Lectors</p>
     <h1>Sign up to serve</h1>
     <p class="lede">Tell us how to reach you, whether you serve as an Extraordinary Minister of Holy Communion, a lector or both, and which Masses you can usually serve. The coordinator will be in touch.</p>
+    <p class="hint" style="margin-top:.6rem">Already signed up? <a href="/schedules/ministers/me/" style="color:var(--wine);font-weight:600">Log in to your page</a></p>
   </header>
 
   <form id="form" class="card" novalidate>
@@ -71,7 +75,12 @@ button.primary[disabled]{opacity:.6;cursor:default}
       <div><label class="q" for="phone">Phone number</label><input id="phone" type="tel" autocomplete="tel" maxlength="40"></div>
       <div><label class="q" for="email">Email address</label><input id="email" type="email" autocomplete="email" maxlength="120"></div>
     </div>
-    <p class="hint" style="margin-top:.4rem">Give at least one, so the coordinator can reach you. Only the coordinator sees them.</p>
+    <p class="hint" style="margin-top:.4rem">Only the coordinator sees these. Your email address is also how you log in to your own page.</p>
+    <div class="two">
+      <div><label class="q" for="pw">Choose a password</label><input id="pw" type="password" autocomplete="new-password" minlength="8" maxlength="200"></div>
+      <div><label class="q" for="pw2">Type it again</label><input id="pw2" type="password" autocomplete="new-password" maxlength="200"></div>
+    </div>
+    <p class="hint" style="margin-top:.4rem">At least 8 characters. With it you can see your Masses, change your times and mark dates you are away.</p>
 
     <h2 style="margin-top:1.4rem">I serve as</h2>
     <div class="opts">
@@ -92,6 +101,7 @@ button.primary[disabled]{opacity:.6;cursor:default}
   <div id="thanks" class="card" role="status">
     <h2>Thank you</h2>
     <p id="tmsg">Your sign-up has been sent to the coordinator, who will be in touch.</p>
+    <p><a class="btnlink" href="/schedules/ministers/me/">Go to your page</a></p>
     <p class="foot">&ldquo;Each of you should use whatever gift you have received to serve others.&rdquo; (1 Peter 4:10)</p>
   </div>
 </div>
@@ -121,14 +131,18 @@ $("form").addEventListener("submit", async (e) => {
   const times = [...document.querySelectorAll('input[name="time"]:checked')].map((x) => x.value);
   const offered = document.querySelectorAll('input[name="time"]').length;
   if (!$("name").value.trim()) { err.textContent = "Please type your name."; $("name").focus(); return; }
-  if (!$("email").value.trim() && !$("phone").value.trim()) { err.textContent = "Please give a phone number or an email address."; $("phone").focus(); return; }
+  if (!$("phone").value.trim()) { err.textContent = "Please give your phone number."; $("phone").focus(); return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($("email").value.trim())) { err.textContent = "Please give your email address; you will use it to log in."; $("email").focus(); return; }
+  if ($("pw").value.length < 8) { err.textContent = "Please choose a password of at least 8 characters."; $("pw").focus(); return; }
+  if ($("pw").value !== $("pw2").value) { err.textContent = "The two passwords are not the same."; $("pw2").focus(); return; }
   if (!roles.length) { err.textContent = "Please choose EMHC, Lector or both."; return; }
   if (offered && !times.length) { err.textContent = "Please choose at least one Mass time you are available for."; return; }
   err.textContent = ""; btn.disabled = true; btn.textContent = "Sending…";
   try {
     const r = await fetch("/api/schedules-signup", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: $("name").value, email: $("email").value, phone: $("phone").value, roles, times, website: $("website").value }) });
+      body: JSON.stringify({ name: $("name").value, email: $("email").value, phone: $("phone").value, password: $("pw").value, roles, times, website: $("website").value }) });
     const j = await r.json().catch(() => ({}));
+    if (r.status === 409 && j.login) { err.innerHTML = `${esc(j.error)} <a href="/schedules/ministers/me/">Log in</a>`; btn.disabled = false; btn.textContent = "Send my sign-up"; return; }
     if (!r.ok) throw new Error(j.error || "Could not send your sign-up. Please try again.");
     $("form").style.display = "none";
     $("thanks").classList.add("show");

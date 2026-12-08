@@ -87,7 +87,7 @@ dialog h2{font-size:28px}
 .rc input[type=number]{width:70px}
 .home{color:var(--bandink);opacity:.8;text-decoration:none;font-variant-caps:all-small-caps;letter-spacing:.12em;font-size:17px}
 .gate{max-width:480px;margin:0 auto;display:grid;gap:14px;background:var(--card);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:3px;padding:22px}.gerr{color:var(--bad);font-style:italic;min-height:1.4em;margin:0}
-.su{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:start;border-top:1px solid var(--line);padding:12px 0}.su ul{margin:4px 0;padding-left:20px}
+.lg{border-top:1px solid var(--line);padding-top:10px}.su{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:start;border-top:1px solid var(--line);padding:12px 0}.su ul{margin:4px 0;padding-left:20px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;gap:12px;align-items:center;z-index:9;max-width:92vw}
 #toast button{min-height:36px;padding:4px 12px;background:transparent;color:inherit;border-color:currentColor}
 .scroll{overflow-x:auto}
@@ -236,7 +236,7 @@ function render(){const v=nav();$('#pname').textContent=cfg().parish?cfg().paris
 function rangeCtl(){return `<label class="f">Show<select id="rk">${Object.entries(RANGES).map(([k,t])=>`<option value="${k}"${R.k===k?' selected':''}>${t}</option>`).join('')}</select></label>
  <label class="f">From<input type="date" id="rf" value="${esc(R.from)}"></label><label class="f">To<input type="date" id="rt" value="${esc(R.to)}"></label>`}
 
-const SIGNUP_URL=location.origin+'/schedules/ministers/signup/';
+const SIGNUP_URL=location.origin+'/schedules/ministers/signup/',ME_URL=location.origin+'/schedules/ministers/me/',MINISTER_API='/api/minister';
 const signups=()=>Object.entries(S.signups||{}).map(([id,u])=>({...u,id})).sort((a,b)=>String(a.created).localeCompare(String(b.created)));
 const stillOpen=(p)=>{const m=S.masses[p.mass];return !!m&&slotsOf(m).some(x=>x.role===p.role&&!x.sid)};
 function vSignups(){const su=signups();if(!su.length)return '';
@@ -249,8 +249,8 @@ function vSignups(){const su=signups();if(!su.length)return '';
  ${ro?'':`<div class="row"><button type="button" class="pri" data-act="addsu" data-u="${esc(u.id)}">Add to schedule</button><button type="button" data-act="dropsu" data-u="${esc(u.id)}">Dismiss</button></div>`}</div>`).join('')}</section>`}
 function addSignup(id){const u=S.signups[id];if(!u)return;const norm=x=>String(x||'').trim().toLowerCase();
  let sid=Object.keys(S.servers).find(k=>norm(S.servers[k].name)===norm(u.name));const contact=[u.email,u.phone].filter(Boolean).join(', ');const roles=(u.roles||[]).filter(r=>ROLES[r]);const times=(u.times||[]).map(String);let person;
- if(sid){const o=S.servers[sid];person={...o,roles:[...new Set([...(o.roles||[]),...roles])],avail:times.length?times:(o.avail||[]),contact:o.contact||contact,notes:[o.notes,u.notes].filter(Boolean).join(' / ')}}
- else{sid='s-'+uid();person={name:String(u.name||'').slice(0,100),level:'Commissioned',roles,avail:times,contact,away:[],notes:u.notes||'',active:true}}
+ if(sid){const o=S.servers[sid];person={...o,login:o.login||String(u.email||'').toLowerCase(),phone:o.phone||u.phone||'',roles:[...new Set([...(o.roles||[]),...roles])],avail:times.length?times:(o.avail||[]),contact:o.contact||contact,notes:[o.notes,u.notes].filter(Boolean).join(' / ')}}
+ else{sid='s-'+uid();person={name:String(u.name||'').slice(0,100),level:'Commissioned',login:String(u.email||'').toLowerCase(),phone:u.phone||'',roles,avail:times,contact,away:[],notes:u.notes||'',active:true}}
  const list=[{kind:'servers',id:sid,body:person}],touched={};let placed=0,missed=0;
  for(const p of u.picks||[]){const m=touched[p.mass]||(S.masses[p.mass]?JSON.parse(JSON.stringify(S.masses[p.mass])):null);if(!m){missed++;continue}
   const sl=slotsOf(m);if(sl.some(x=>x.sid===sid))continue;const i=sl.findIndex(x=>x.role===p.role&&!x.sid);if(i<0){missed++;continue}sl[i].sid=sid;touched[p.mass]=m;placed++}
@@ -281,7 +281,7 @@ function massCard(m,dl,ss,f){const sl=slotsOf(m),labs=roleLabels(sl),lc=LC[m.col
  ${ro?'':`<div class="macts"><button type="button" class="link" data-act="editmass" data-m="${esc(m.id)}">Edit Mass &amp; stations</button><button type="button" class="link" data-act="clearmass" data-m="${esc(m.id)}">Clear names</button><button type="button" class="link" data-act="delmass" data-m="${esc(m.id)}">Delete</button></div>`}</article>`}
 
 function vServers(){const ss=servers(),{c,last}=counts(today,addDays(today,30));const next={};for(const m of masses(today))for(const x of slotsOf(m))if(x.sid&&!next[x.sid])next[x.sid]=m.date;
- const rows=ss.map(s=>`<tr><td><b>${esc(s.name)}</b>${s.sample?' <span class="tag">sample</span>':''}${s.active===false?' <span class="tag">inactive</span>':''}${s.contact?`<div class="tag">${esc(s.contact)}</div>`:''}</td>
+ const rows=ss.map(s=>`<tr><td><b>${esc(s.name)}</b>${s.sample?' <span class="tag">sample</span>':''}${s.active===false?' <span class="tag">inactive</span>':''}${s.login?' <span class="tag">has login</span>':''}${s.contact?`<div class="tag">${esc(s.contact)}</div>`:''}</td>
  <td>${esc(s.level||'')}</td><td><div class="chips">${(s.roles||[]).map(r=>`<span class="chip">${esc(ROLES[r]||r)}</span>`).join('')}</div></td>
  <td>${(s.avail||[]).length?esc(s.avail.map(alabel).filter(Boolean).join(', ')):'<span class="mute">Any</span>'}</td>
  <td class="n">${c[s.id]||0}</td><td>${next[s.id]?esc(fmtDate(next[s.id])):'<span class="mute">None</span>'}</td><td>${last[s.id]?esc(fmtDate(last[s.id])):''}</td>
@@ -314,7 +314,7 @@ function vShare(){const rows=sheetRows(masses(R.from,R.to)),ss=servers();
  const table=`<table class="stack"><thead><tr><th>Date</th><th>Mass</th><th>Ministers</th></tr></thead><tbody>${rows.map(r=>`<tr><td style="white-space:nowrap">${esc(fmtDate(r.m.date))}</td><td><b>${esc(fmtTime(r.m.time))}</b> ${esc(r.m.title||'')}</td><td>${r.cells.map(c=>`${esc(c[0])}: ${c[1]==='Open'?'<b style="color:var(--bad)">Open</b>':esc(c[1])}`).join('<br>')}</td></tr>`).join('')}</tbody></table>`;
  const p=shareSid?personal(shareSid):[];
  return `<div class="bar"><div class="row">${rangeCtl()}</div><div class="row"><button type="button" data-act="copy">Copy as text</button>${dl?'<button type="button" data-act="dlhtml">Download printable page</button><button type="button" data-act="dlsign">Download sign-up sheet</button><button type="button" data-act="dlcsv">Download spreadsheet (.csv)</button>':''}</div></div>
- <section class="box" style="margin-bottom:24px"><h2>Online sign-up form</h2><p class="mute">Share this link in an email or the bulletin. Ministers and lectors choose open places, and their sign-ups appear on the Ministers tab for you to add. It shows open places only, never names.</p><div class="row"><code style="font-size:17px">${esc(SIGNUP_URL)}</code><button type="button" data-act="copysu">Copy link</button></div></section>
+ <section class="box" style="margin-bottom:24px"><h2>Online sign-up form</h2><p class="mute">Share this link in an email or the bulletin. Ministers and lectors give their phone, email, role and the Mass times they can serve, and choose a password. Their sign-ups appear on the Ministers tab for you to add.</p><div class="row"><code style="font-size:17px">${esc(SIGNUP_URL)}</code><button type="button" data-act="copysu">Copy link</button></div><p class="mute" style="margin-top:12px">Each minister's own page, where they log in to see their Masses, change their times and mark dates away:</p><div class="row"><code style="font-size:17px">${esc(ME_URL)}</code><button type="button" data-act="copyme">Copy link</button></div></section>
  <p class="mute">Copy the text into an email or the bulletin, download the printable page for the sacristy board, or download a sign-up sheet with blank lines on the open spots for volunteers to write their names in.</p>
  <div class="sheet"><h2>${esc(cfg().parish||'Extraordinary Ministers and Lectors')}</h2><p class="mute">${esc(fmtDate(R.from))} to ${esc(fmtDate(R.to))}</p>${rows.length?table:'<p class="empty">No Masses in these dates.</p>'}</div>
  <section class="box" style="margin-top:28px"><h2>One minister’s dates</h2><p class="mute">Everything a minister is scheduled for from today on, to text or email to them.</p>
@@ -347,13 +347,18 @@ function srvDlg(id){const s=id?S.servers[id]:{name:'',level:'Commissioned',roles
  <div><b>Serves</b><div class="rc">${ROLE_ORDER.map(r=>`<label><input type="checkbox" name="role" value="${r}" style="min-height:0"${(s.roles||[]).includes(r)?' checked':''}> ${ROLES[r]}</label>`).join('')}</div></div>
  <div><b>Available for</b> <span class="mute">(none ticked means any time)</span><div class="rc">${cfg().recurring.map(r=>{const k=r.dow+'-'+r.time;return `<label><input type="checkbox" name="avail" value="${esc(k)}" style="min-height:0"${(s.avail||[]).includes(k)?' checked':''}> ${esc(alabel(k))}</label>`}).join('')}</div></div>
  <div><b>Away (can’t serve)</b><div class="chips" id="awl" style="margin:6px 0">${awHtml()}</div><div class="row"><label class="f">From<input type="date" id="awf"></label><label class="f">To (optional)<input type="date" id="awt"></label><button type="button" id="awadd">Add dates</button></div></div>
- <label class="f">Notes<input name="notes" value="${esc(s.notes)}" placeholder="e.g. Serves with spouse; prefers Sunday 10:30"></label>`,fd=>{const name=String(fd.get('name')||'').trim();if(!name)return false;
+ <label class="f">Notes<input name="notes" value="${esc(s.notes)}" placeholder="e.g. Serves with spouse; prefers Sunday 10:30"></label>
+ ${id&&mode==='api'?`<div class="lg"><b>Login for their own page</b><p class="mute" id="lgnow" style="margin:2px 0 6px">${s.login?`Logs in with ${esc(s.login)}. Set a new password here if they forget theirs.`:'No login yet. Give their email and a starting password, then tell them both.'}</p>
+ <div class="row"><label class="f">Email<input type="email" id="lgemail" value="${esc(s.login||(String(s.contact||'').match(/[^\s,;]+@[^\s,;]+/)||[''])[0])}"></label><label class="f">${s.login?'New password':'Password'}<input type="text" id="lgpw" autocomplete="off" placeholder="8 characters or more"></label><button type="button" id="lgset">${s.login?'Set password':'Create login'}</button></div><p class="mute" id="lgmsg" role="status" style="margin:4px 0 0"></p></div>`:''}`,fd=>{const name=String(fd.get('name')||'').trim();if(!name)return false;
   const body={...s,name,level:fd.get('level'),active:!!fd.get('active'),contact:String(fd.get('contact')||'').trim(),roles:fd.getAll('role'),avail:fd.getAll('avail'),away:aw,notes:String(fd.get('notes')||'').trim()};
   change([{kind:'servers',id:id||'s-'+uid(),body}],id?'Minister updated':'Minister added');return true});
  if(id)$('#dextra').innerHTML='<button type="button" class="link" id="delsrv">Remove from roster</button>';
  $('#awadd').onclick=()=>{const f=$('#awf').value,t=$('#awt').value||f;if(!isDate(f))return;aw.push({from:f<=t?f:t,to:f<=t?t:f});aw.sort((a,b)=>a.from<b.from?-1:1);$('#awl').innerHTML=awHtml();$('#awf').value='';$('#awt').value=''};
  $('#awl').onclick=e=>{const b=e.target.closest('[data-rmaway]');if(b){aw.splice(+b.dataset.rmaway,1);$('#awl').innerHTML=awHtml()}};
- if(id)$('#delsrv').onclick=()=>{dlg.close();change([{kind:'servers',id,body:null}],`${s.name} removed`)}}
+ if(id)$('#delsrv').onclick=()=>{dlg.close();change([{kind:'servers',id,body:null}],`${s.name} removed`)};
+ if($('#lgset'))$('#lgset').onclick=async()=>{const email=$('#lgemail').value.trim(),password=$('#lgpw').value,msg=$('#lgmsg');msg.textContent='Saving…';
+  try{const r=await fetch(MINISTER_API,{method:'POST',headers:{'x-admin-password':pw,'content-type':'application/json'},body:JSON.stringify({action:'setpw',sid:id,email,password})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Could not save the login.');
+   s.login=email.toLowerCase();$('#lgpw').value='';$('#lgnow').textContent=`Logs in with ${s.login}.`;msg.textContent=`Done. Give ${s.name} the password and the link ${ME_URL}`}catch(x){msg.textContent=x.message}}}
 function presetDlg(k){openDlg(`<h2>Stations for ${esc(TYPES[k])}</h2>${roleCounts(cfg().presets[k])}`,fd=>{const r=readCounts(fd);if(!r.length)return false;const c=cfg();change([{kind:'config',id:'main',body:{...c,presets:{...c.presets,[k]:r}}}],'Stations updated');return true})}
 df.addEventListener('submit',e=>{e.preventDefault();if(onSave&&onSave(new FormData(df))!==false)dlg.close()});
 
@@ -387,6 +392,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  else if(a==='addsu')addSignup(b.dataset.u);
  else if(a==='dropsu'){const u=S.signups[b.dataset.u];if(u)change([{kind:'signups',id:b.dataset.u,body:null}],`Sign-up from ${u.name} dismissed`)}
  else if(a==='copysu')copy(SIGNUP_URL);
+ else if(a==='copyme')copy(ME_URL);
  else if(a==='editsrv')srvDlg(b.dataset.s);
  else if(a==='rmsample'){const l=servers().filter(s=>s.sample).map(s=>({kind:'servers',id:s.id,body:null}));const sids=new Set(l.map(x=>x.id));
   for(const x of masses()){if(slotsOf(x).some(s=>sids.has(s.sid)))l.push({kind:'masses',id:x.id,body:{...S.masses[x.id],slots:slotsOf(x).map(s=>({role:s.role,sid:sids.has(s.sid)?'':s.sid}))}})}change(l,'Sample ministers removed')}

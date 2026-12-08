@@ -2,12 +2,14 @@
 // Lets Extraordinary Ministers of Holy Communion and lectors offer to serve at upcoming Masses.
 //   GET   -> { parish, times: [{ key: "6-16:00", dow: 6, time: "16:00", title }] }
 //            The parish's regular Mass times. No names or contact details ever leave here.
-//   POST  { name, email, phone, roles: ["Host","Lector"], times: ["6-16:00", "0-09:00"], notes, website }
+//   POST  { name, email, phone, password, roles: ["Host","Lector"], times: ["6-16:00", "0-09:00"], notes, website }
+//         The email and password become the person's login for /schedules/ministers/me/; the reply logs them in.
 //         (picks: [{ mass, role }] for particular open Masses is also accepted.)
 //         -> saves one sign-up in the schedule's `signups`, for the coordinator to add from /schedules/ministers/.
 // Nothing is put on the schedule until the coordinator adds it.
 
 import { MINISTRIES, MAX_TOTAL, load, save } from "./schedules.js";
+import { accountExists, findPerson, normEmail, setPassword, startSession, PASSWORD_MIN } from "./minister.js";
 
 const SLUG = MINISTRIES.ministers;
 const ROLES = ["Host", "Lector", "Homebound"];
@@ -21,8 +23,8 @@ const DEFAULT_RECURRING = [
   { dow: 0, time: "11:00", title: "Sunday Mass" },
 ];
 
-const json = (body, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+const json = (body, status = 200, extra = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex", ...extra } });
 
 const clean = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
@@ -76,15 +78,19 @@ export async function onRequestPost({ request, env }) {
   try { body = await request.json(); } catch {}
   if (body.website) return json({ ok: true }); // honeypot: silently drop bots
   const name = clean(body.name, 100);
-  const email = clean(body.email, 120);
+  const email = normEmail(body.email);
+  const password = String(body.password || "");
   const phone = clean(body.phone, 40);
   const notes = clean(body.notes, 1000);
   const roles = (Array.isArray(body.roles) ? body.roles : []).filter((r) => ROLES.includes(r)).slice(0, 3);
   if (!name) return json({ error: "Please type your name." }, 400);
-  if (!email && !phone) return json({ error: "Please give an email address or a phone number, so the coordinator can reach you." }, 400);
-  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: "That email address does not look right." }, 400);
+  if (!phone) return json({ error: "Please give your phone number." }, 400);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: "Please give your email address; you will use it to log in." }, 400);
+  if (password.length < PASSWORD_MIN) return json({ error: `Please choose a password of at least ${PASSWORD_MIN} characters.` }, 400);
   try {
     const { data } = await load(env.RSVP_DB, SLUG);
+    if (findPerson(data, email).status !== "none" && (await accountExists(env.RSVP_DB, email)))
+      return json({ error: "You already have an account with that email. Log in to see your page.", login: true }, 409);
     const today = parishToday();
     const offered = new Map(openMasses(data, today).map((m) => [m.id, m]));
     const seen = new Set();
@@ -109,7 +115,8 @@ export async function onRequestPost({ request, env }) {
     const text = JSON.stringify({ ...data, signups });
     if (text.length > MAX_TOTAL) return json({ error: "The sign-up list is full. Please contact the coordinator." }, 503);
     await save(env.RSVP_DB, SLUG, text);
-    return json({ ok: true, times: times.length, picks: picks.length });
+    await setPassword(env.RSVP_DB, email, password);
+    return json({ ok: true, times: times.length, picks: picks.length }, 200, { "set-cookie": await startSession(env.RSVP_DB, email) });
   } catch (err) { console.error("signup save failed", err); return json({ error: "Could not send your sign-up. Please try again." }, 500); }
 }
 

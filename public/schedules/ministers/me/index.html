@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>My Page | Extraordinary Ministers and Lectors</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:"EB Garamond";src:url("/fonts/eb-garamond-latin-wght-normal.woff2") format("woff2");font-weight:400 800;font-style:normal;font-display:swap}
+@font-face{font-family:"EB Garamond";src:url("/fonts/eb-garamond-latin-wght-italic.woff2") format("woff2");font-weight:400 800;font-style:italic;font-display:swap}
+:root{
+  /* Same missal look as the sign-up form: one calm column on limestone, vellum cards, wine red for actions.
+     A minister's own page reads like a small personal ordo: their Masses first, then what they can change. */
+  --stone:#ebe7de; --stone-deep:#dfd9cc; --vellum:#f8f5ee; --ink:#231f1c; --ink-soft:#544b43;
+  --wine:#6b1f2a; --wine-deep:#521620; --rubric:#b3261e; --gold:#b8913a; --lapis:#1e3a6e;
+  --serif:"EB Garamond",Garamond,"Times New Roman",serif;
+  color-scheme: light;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--stone);color:var(--ink);font-family:var(--serif);font-size:1.25rem;line-height:1.55}
+a{color:var(--wine);font-weight:600}
+.wrap{max-width:720px;margin:0 auto;padding:0 20px 80px}
+header{padding:clamp(2rem,6vw,3.5rem) 0 1.4rem;border-bottom:3px double var(--stone-deep);display:flex;flex-wrap:wrap;gap:.6rem 1rem;justify-content:space-between;align-items:end}
+.eyebrow{font-variant-caps:all-small-caps;letter-spacing:.14em;color:var(--rubric);margin:0 0 .3rem;font-size:1.15rem}
+h1{font-weight:500;font-size:clamp(2.2rem,6vw,3.2rem);line-height:1.05;margin:0;text-wrap:balance}
+.card{background:var(--vellum);border:1px solid var(--stone-deep);border-top:3px solid var(--gold);border-radius:3px;padding:1.3rem 1.4rem;margin-top:1.4rem}
+h2{font-weight:500;font-size:1.6rem;margin:0 0 .4rem}
+label.q{display:block;font-weight:600;margin:1rem 0 .2rem}
+.hint{font-size:1.05rem;color:var(--ink-soft);font-style:italic;margin:0 0 .4rem}
+input[type="email"],input[type="tel"],input[type="password"],input[type="date"]{width:100%;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--stone-deep);border-radius:3px;padding:.6rem .75rem;min-height:48px}
+input:focus,button:focus-visible,label.tick:focus-within,a:focus-visible{outline:2px solid var(--lapis);outline-offset:1px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:0 1rem}
+label.tick{display:flex;gap:.6rem;align-items:center;min-height:44px;cursor:pointer;border-radius:3px;padding:0 .3rem}
+label.tick input{width:22px;height:22px;accent-color:var(--wine);flex:none}
+label.tick small{color:var(--ink-soft);font-size:1rem}
+button{font:inherit;font-weight:600;padding:.6rem 1.3rem;min-height:48px;border-radius:3px;cursor:pointer;border:1px solid var(--stone-deep);background:var(--vellum);color:var(--ink)}
+button.primary{border:0;background:var(--wine);color:var(--vellum)}
+button.primary:hover{background:var(--wine-deep)}
+button[disabled]{opacity:.6;cursor:default}
+button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wine);text-decoration:underline;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:end;margin-top:1rem}
+.err{color:var(--rubric);font-style:italic;margin:.6rem 0 0;min-height:1.4em}
+.ok{color:#2f5d34;font-style:italic;margin:.6rem 0 0;min-height:1.4em}
+.mass{display:grid;grid-template-columns:7.5rem minmax(0,1fr);gap:.1rem 1rem;border-top:1px solid var(--stone-deep);padding:.7rem 0}
+.mass:first-of-type{border-top:0}
+.mass .d{font-weight:600;line-height:1.2}
+.mass .d small{display:block;font-weight:400;color:var(--ink-soft);font-size:1rem}
+.role{display:inline-block;font-variant-caps:all-small-caps;letter-spacing:.08em;color:var(--vellum);background:var(--wine);border-radius:2px;padding:0 .45rem;margin-left:.3rem;font-size:1.05rem}
+.mnote{font-size:1.05rem;color:var(--ink-soft);font-style:italic}
+.none{color:var(--ink-soft);font-style:italic;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:.3rem 0}
+.chip{display:inline-flex;align-items:center;gap:.2rem;background:#fff;border:1px solid var(--stone-deep);border-radius:99px;padding:.1rem .3rem .1rem .8rem;font-size:1.1rem}
+.chip button{min-height:36px;min-width:36px;padding:0;border:0;background:none;font-size:1.3rem;line-height:1;color:var(--ink-soft)}
+.wait{border-top-color:var(--rubric)}
+.out{font-size:1.1rem}
+[hidden]{display:none!important}
+.months{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:1.2rem 1.4rem;margin:.6rem 0 .4rem}
+.month h3{font-weight:600;font-size:1.15rem;margin:0 0 .3rem;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.grid .wd{font-size:.85rem;color:var(--ink-soft);font-variant-caps:all-small-caps;letter-spacing:.06em}
+.grid .day{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:1.02rem;border-radius:50%;border:2px solid transparent;background:none;padding:0;min-height:0;font-weight:400;color:var(--ink);font-family:inherit;cursor:default}
+.grid button.day{cursor:pointer}
+.grid .past{color:#b3aa9d}
+.grid .today{text-decoration:underline;text-underline-offset:3px;font-weight:700}
+.serve{border-color:var(--wine)!important;background:var(--wine)!important;color:var(--vellum)!important;font-weight:700!important}
+.open{border-color:var(--gold)!important;border-style:dashed!important}
+.away{background:repeating-linear-gradient(135deg,#ddd5c8 0 3px,#eee8de 3px 6px)!important;color:var(--ink-soft)!important;text-decoration:line-through}
+.grid .sel{outline:2px solid var(--lapis);outline-offset:1px}
+.legend{list-style:none;padding:0;margin:.6rem 0 0;display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;font-size:1.05rem}
+.legend li{display:flex;align-items:center;gap:.45rem}
+.k{width:1.9rem;height:1.9rem;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.95rem;border:2px solid transparent}
+.detail{min-height:1.5em;margin:.6rem 0 0;font-size:1.1rem}
+.detail b{font-weight:600}
+.facts{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:.2rem 1rem;margin:.4rem 0 0}
+.facts dt{color:var(--ink-soft)}
+.facts dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+@media(max-width:560px){.mass{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <p class="eyebrow" id="parish">Extraordinary Ministers and Lectors</p>
+      <h1 id="hello">My page</h1>
+    </div>
+    <button type="button" class="link out" id="logout" hidden>Log out</button>
+  </header>
+
+  <form id="login" class="card" novalidate hidden>
+    <h2>Log in</h2>
+    <p class="hint">Use the email address and password you chose when you signed up.</p>
+    <label class="q" for="lemail">Email address</label>
+    <input id="lemail" type="email" autocomplete="username" maxlength="120">
+    <label class="q" for="lpw">Password</label>
+    <input id="lpw" type="password" autocomplete="current-password" maxlength="200">
+    <div class="row"><button class="primary" type="submit" id="lbtn">Log in</button></div>
+    <p class="err" id="lerr" role="alert"></p>
+    <p class="hint">Forgot your password? Ask the coordinator to set a new one for you.<br>Not signed up yet? <a href="/schedules/ministers/signup/">Sign up to serve</a></p>
+  </form>
+
+  <div id="me" hidden>
+    <section class="card wait" id="pending" hidden>
+      <h2>Waiting for the coordinator</h2>
+      <p class="none">Your sign-up has arrived. Once the coordinator adds you to the schedule, your Masses will show here. You can still change your Mass times below.</p>
+    </section>
+
+    <section class="card" id="masses-card">
+      <h2>My calendar</h2>
+      <p class="hint">Tap a marked date to see the Mass.</p>
+      <div class="months" id="months"></div>
+      <ul class="legend" aria-label="What the marks mean">
+        <li><span class="k serve">8</span> I am serving</li>
+        <li><span class="k open">8</span> Open, I could serve</li>
+        <li><span class="k away">8</span> I can't serve</li>
+      </ul>
+      <p class="detail" id="detail" role="status"></p>
+      <h2 style="margin-top:1.2rem">My next Masses</h2>
+      <div id="masses"></div>
+      <div class="row" id="calrow" hidden><button type="button" id="cal">Add my Masses to my phone's calendar</button></div>
+    </section>
+
+    <form class="card" id="prefs" novalidate>
+      <h2>My details</h2>
+      <dl class="facts">
+        <dt>Name</dt><dd id="pname"></dd>
+        <dt>Serves as</dt><dd id="proles"></dd>
+        <dt>Email</dt><dd id="email"></dd>
+      </dl>
+      <label class="q" for="phone">Phone number</label>
+      <input id="phone" type="tel" autocomplete="tel" maxlength="40">
+      <p class="hint" style="margin-top:.4rem">To change your name, email or role, speak to the coordinator.</p>
+
+      <h2 style="margin-top:1.4rem">Mass times I am available for</h2>
+      <p class="hint">The coordinator only schedules you at the times you tick.</p>
+      <div id="times"></div>
+
+      <div id="awaybox">
+        <h2 style="margin-top:1.4rem">Dates I am away</h2>
+        <p class="hint">You won't be scheduled on these days.</p>
+        <div class="chips" id="away"></div>
+        <div class="two">
+          <div><label class="q" for="afrom">From</label><input id="afrom" type="date"></div>
+          <div><label class="q" for="ato">To (optional)</label><input id="ato" type="date"></div>
+        </div>
+        <div class="row" style="margin-top:.6rem"><button type="button" id="aadd">Add these dates</button></div>
+      </div>
+
+      <div class="row"><button class="primary" type="submit" id="save">Save changes</button></div>
+      <p class="ok" id="pok" role="status"></p><p class="err" id="perr" role="alert"></p>
+    </form>
+
+    <form class="card" id="pwform" novalidate>
+      <h2>Change my password</h2>
+      <label class="q" for="cur">Current password</label>
+      <input id="cur" type="password" autocomplete="current-password" maxlength="200">
+      <div class="two">
+        <div><label class="q" for="npw">New password</label><input id="npw" type="password" autocomplete="new-password" maxlength="200"></div>
+        <div><label class="q" for="npw2">Type it again</label><input id="npw2" type="password" autocomplete="new-password" maxlength="200"></div>
+      </div>
+      <div class="row"><button type="submit" id="pwbtn">Change password</button></div>
+      <p class="ok" id="wok" role="status"></p><p class="err" id="werr" role="alert"></p>
+    </form>
+  </div>
+</div>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const DOW = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const MON = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const ROLE = { Host: "EMHC", Lector: "Lector", Cup: "Precious Blood", Homebound: "Homebound visit" };
+const fmtTime = (t) => { if (!/^\d{2}:\d{2}$/.test(t || "")) return ""; let [h, m] = t.split(":").map(Number); if (h === 0 && m === 0) return "Midnight"; const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; return `${h}:${String(m).padStart(2, "0")} ${ap}`; };
+const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const fmtDate = (s) => { const d = parse(s); return `${DOW[d.getDay()].slice(0, 3)}, ${MON[d.getMonth()].slice(0, 3)} ${d.getDate()}`; };
+let me = null, away = [];
+
+async function call(method, body) {
+  const r = await fetch("/api/minister", { method, credentials: "same-origin", headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || "Could not reach the site. Check your connection and try again."); e.status = r.status; throw e; }
+  return j;
+}
+
+function showLogin(msg) {
+  $("me").hidden = true; $("logout").hidden = true; $("login").hidden = false;
+  $("hello").textContent = "My page"; $("lerr").textContent = msg || "";
+}
+
+function render() {
+  $("login").hidden = true; $("me").hidden = false; $("logout").hidden = false;
+  if (me.parish) $("parish").textContent = me.parish + " · Extraordinary Ministers and Lectors";
+  if (me.status === "none") {
+    $("hello").textContent = "My page";
+    $("pending").hidden = false;
+    $("pending").innerHTML = '<h2>Not on the schedule</h2><p class="none">We could not find a sign-up or a place on the roster for this login. Please <a href="/schedules/ministers/signup/">sign up again</a> or speak to the coordinator.</p>';
+    $("masses-card").hidden = $("prefs").hidden = true;
+    return;
+  }
+  $("hello").textContent = `Welcome, ${String(me.name || "").split(" ")[0] || "friend"}`;
+  $("pending").hidden = me.status !== "pending";
+  $("masses-card").hidden = me.status === "pending";
+  $("prefs").hidden = false;
+  $("awaybox").hidden = me.status !== "active";
+  const up = me.upcoming || [];
+  drawCalendar();
+  $("masses").innerHTML = up.length ? up.slice(0, 6).map((m) => `<div class="mass"><div class="d">${esc(fmtDate(m.date))}<small>${esc(fmtTime(m.time))}</small></div><div>${esc(m.title || "Mass")}<span class="role">${esc(ROLE[m.role] || m.role)}</span>${m.notes ? `<div class="mnote">${esc(m.notes)}</div>` : ""}</div></div>`).join("")
+    : '<p class="none">You are not scheduled for any Masses yet. They will show here as soon as the coordinator places you.</p>';
+  if (up.length > 6) $("masses").innerHTML += `<p class="hint" style="margin-top:.4rem">and ${up.length - 6} more on the calendar above.</p>`;
+  $("calrow").hidden = !up.length;
+  $("times").innerHTML = (me.times || []).map((t) => `<label class="tick"><input type="checkbox" name="time" value="${esc(t.key)}"${(me.avail || []).includes(t.key) ? " checked" : ""}> ${esc(DOW[t.dow])} ${esc(fmtTime(t.time))}${t.title ? ` <small>${esc(t.title)}</small>` : ""}</label>`).join("") || '<p class="none">No regular Mass times are set yet.</p>';
+  away = (me.away || []).map((a) => ({ ...a }));
+  drawAway();
+  $("phone").value = me.phone || "";
+  $("email").textContent = me.email || "";
+  $("pname").textContent = me.name || "";
+  $("proles").textContent = (me.roles || []).filter((r) => ROLE[r]).map((r) => ROLE[r]).join(", ") || "Not set yet";
+}
+
+// Three small months from this one. Serving days are filled circles, open days dashed gold rings, away days struck through.
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const isAway = (d) => away.some((a) => d >= a.from && d <= (a.to || a.from));
+let selected = "";
+function dayInfo(d) {
+  const serve = (me.upcoming || []).filter((m) => m.date === d), open = (me.open || []).filter((m) => m.date === d);
+  return { serve, open, away: isAway(d) };
+}
+function drawCalendar() {
+  const t = me.today || ymd(new Date()), start = parse(t.slice(0, 8) + "01");
+  let html = "";
+  for (let k = 0; k < 3; k++) {
+    const first = new Date(start.getFullYear(), start.getMonth() + k, 1), days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    let cells = ["S", "M", "T", "W", "T", "F", "S"].map((w) => `<span class="wd" aria-hidden="true">${w}</span>`).join("");
+    for (let i = 0; i < first.getDay(); i++) cells += "<span></span>";
+    for (let n = 1; n <= days; n++) {
+      const d = ymd(new Date(first.getFullYear(), first.getMonth(), n)), x = dayInfo(d), past = d < t;
+      const cls = ["day", past ? "past" : "", d === t ? "today" : "", !past && x.serve.length ? "serve" : !past && x.away ? "away" : !past && x.open.length ? "open" : "", d === selected ? "sel" : ""].filter(Boolean).join(" ");
+      const said = [x.serve.length ? "serving" : "", x.away ? "away" : "", x.open.length && !x.serve.length ? "open places" : ""].filter(Boolean).join(", ");
+      cells += !past && (x.serve.length || x.open.length || x.away)
+        ? `<button type="button" class="${cls}" data-d="${d}" aria-label="${esc(fmtDate(d))}: ${said}">${n}</button>`
+        : `<span class="${cls}">${n}</span>`;
+    }
+    html += `<div class="month"><h3>${MON[first.getMonth()]} ${first.getFullYear()}</h3><div class="grid">${cells}</div></div>`;
+  }
+  $("months").innerHTML = html;
+}
+function showDay(d) {
+  selected = d; drawCalendar();
+  const x = dayInfo(d), parts = [];
+  for (const m of x.serve) parts.push(`You serve as <b>${esc(ROLE[m.role] || m.role)}</b> at the ${esc(fmtTime(m.time))} ${esc(m.title || "Mass")}.`);
+  if (x.away) parts.push("You marked this day as away.");
+  if (!x.serve.length) for (const m of x.open) parts.push(`${esc(fmtTime(m.time))} ${esc(m.title || "Mass")}: ${m.count} ${esc(ROLE[m.role] || m.role)} ${m.count === 1 ? "place" : "places"} open. Ask the coordinator if you can take it.`);
+  $("detail").innerHTML = `<b>${esc(fmtDate(d))}.</b> ` + parts.join(" ");
+}
+$("months").addEventListener("click", (e) => { const b = e.target.closest("button[data-d]"); if (b) showDay(b.dataset.d); });
+
+function drawAway() {
+  $("away").innerHTML = away.length ? away.map((a, i) => `<span class="chip">${esc(fmtDate(a.from))}${a.to && a.to !== a.from ? " – " + esc(fmtDate(a.to)) : ""}<button type="button" data-i="${i}" aria-label="Remove these dates">×</button></span>`).join("") : '<span class="none">None</span>';
+}
+
+async function load() {
+  try { me = await call("GET"); render(); }
+  catch (e) { showLogin(e.status === 401 ? "" : e.message); }
+}
+
+$("login").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = $("lbtn");
+  if (!$("lemail").value.trim() || !$("lpw").value) { $("lerr").textContent = "Please type your email address and password."; return; }
+  btn.disabled = true;
+  try { await call("POST", { action: "login", email: $("lemail").value, password: $("lpw").value }); $("lpw").value = ""; await load(); }
+  catch (x) { $("lerr").textContent = x.message; }
+  btn.disabled = false;
+});
+
+$("logout").addEventListener("click", async () => { try { await call("POST", { action: "logout" }); } catch (e) {} me = null; showLogin("You are logged out."); });
+
+$("away").addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (!b) return; away.splice(+b.dataset.i, 1); drawAway(); drawCalendar(); $("pok").textContent = ""; $("perr").textContent = "Press Save changes to keep this."; });
+$("aadd").addEventListener("click", () => {
+  const f = $("afrom").value, t = $("ato").value;
+  if (!f) { $("perr").textContent = "Choose the first day you are away."; return; }
+  if (t && t < f) { $("perr").textContent = "The last day comes before the first."; return; }
+  away.push({ from: f, to: t && t !== f ? t : "" }); away.sort((a, b) => (a.from < b.from ? -1 : 1));
+  $("afrom").value = $("ato").value = ""; drawAway(); drawCalendar(); $("pok").textContent = ""; $("perr").textContent = "Press Save changes to keep these dates.";
+});
+
+$("prefs").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = $("save"); btn.disabled = true; $("pok").textContent = $("perr").textContent = "";
+  try {
+    me = await call("POST", { action: "update", phone: $("phone").value, avail: [...document.querySelectorAll('input[name="time"]:checked')].map((x) => x.value), away });
+    render(); $("pok").textContent = "Saved.";
+  } catch (x) { if (x.status === 401) showLogin("Please log in again."); else $("perr").textContent = x.message; }
+  btn.disabled = false;
+});
+
+$("pwform").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("wok").textContent = $("werr").textContent = "";
+  if ($("npw").value.length < 8) { $("werr").textContent = "Please choose a password of at least 8 characters."; return; }
+  if ($("npw").value !== $("npw2").value) { $("werr").textContent = "The two new passwords are not the same."; return; }
+  const btn = $("pwbtn"); btn.disabled = true;
+  try { await call("POST", { action: "password", current: $("cur").value, next: $("npw").value }); $("cur").value = $("npw").value = $("npw2").value = ""; $("wok").textContent = "Your password is changed."; }
+  catch (x) { if (x.status === 401) showLogin("Please log in again."); else $("werr").textContent = x.message; }
+  btn.disabled = false;
+});
+
+// A calendar file of this person's Masses (each one hour long), for phones and computers.
+$("cal").addEventListener("click", () => {
+  const pad = (n) => String(n).padStart(2, "0");
+  const stamp = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+  const icsEsc = (s) => String(s).replace(/[\\;,]/g, (c) => "\\" + c).replace(/\n/g, "\\n");
+  const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Father's Tool Box//Ministers//EN", "CALSCALE:GREGORIAN"];
+  for (const m of me.upcoming || []) {
+    if (!/^\d{2}:\d{2}$/.test(m.time)) continue;
+    const s = parse(m.date); const [h, mi] = m.time.split(":").map(Number); s.setHours(h, mi);
+    const e = new Date(s.getTime() + 3600000);
+    L.push("BEGIN:VEVENT", `UID:${m.date}-${m.time.replace(":", "")}-${m.role}@fatherstoolbox.com`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
+      `DTSTART:${stamp(s)}`, `DTEND:${stamp(e)}`, `SUMMARY:${icsEsc((ROLE[m.role] || m.role) + ": " + (m.title || "Mass"))}`, ...(m.notes ? [`DESCRIPTION:${icsEsc(m.notes)}`] : []), "END:VEVENT");
+  }
+  L.push("END:VCALENDAR");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([L.join("\r\n")], { type: "text/calendar" }));
+  a.download = "my-masses.ics"; document.body.appendChild(a); a.click(); a.remove();
+});
+
+load();
+}
+</script>
+</body>
+</html>
