@@ -15,3 +15,15 @@
   Cache-Control: no-store
 /parishes/st-cecilia/events/advent-lessons-carols/lectors/*
   X-Robots-Tag: noindex, nofollow
+/schedules/*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+/api/schedules
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+/api/schedules-signup
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+/api/minister
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store

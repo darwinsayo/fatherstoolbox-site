@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extraordinary Ministers and Lectors | Father&rsquo;s Tool Box</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+/* VOICE: calm, reverent, practical; a coordinator's working tool.
+   IDEA: the ministers' rota pinned in the sacristy, read like an ordo.
+   PICTURE: the schedule itself, dates hanging large, each Mass a card with its season colour.
+   COLOUR and TYPE: the site's limestone ground and vellum cards, a deep band, gold accent; EB Garamond throughout, as on the rest of Father's Tool Box.
+   LAYOUT: violet header band with tabs; one column of days; dialogs for edits; stacks on phones. */
+@font-face{font-family:"EB Garamond";src:url("/fonts/eb-garamond-latin-wght-normal.woff2") format("woff2");font-weight:400 800;font-style:normal;font-display:swap}
+@font-face{font-family:"EB Garamond";src:url("/fonts/eb-garamond-latin-wght-italic.woff2") format("woff2");font-weight:400 800;font-style:italic;font-display:swap}
+:root{color-scheme:light;--bg:#ebe7de;--ink:#231f1c;--mute:#544b43;--line:#dfd9cc;--card:#f8f5ee;--band:#6b1f2a;--bandink:#f8f5ee;--gold:#b8913a;--goldbg:#f6eedb;--bad:#b3261e;--badbg:#f8e6e3;--warn:#7a5310;--warnbg:#f6ecd6;--ok:#2f6b3f;--focus:#1e3a6e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 "EB Garamond",Garamond,"Times New Roman",serif;font-variant-numeric:lining-nums;overflow-x:clip}
+h1,h2,h3{font-family:"EB Garamond",Georgia,serif;font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+header{background:var(--band);color:var(--bandink);padding-bottom:0}
+header .top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px}
+header h1{font-size:clamp(32px,5vw,48px)}
+header .sub{opacity:.8;margin-top:4px}
+#status{font-size:14px;opacity:.85;text-align:right}
+nav{display:flex;gap:4px;margin-top:20px;overflow-x:auto}
+nav a{flex:none;color:var(--bandink);text-decoration:none;padding:12px 16px;border-radius:10px 10px 0 0;font-weight:600;opacity:.8}
+nav a[aria-current]{background:var(--bg);color:var(--ink);opacity:1}
+nav a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+button,.btn{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--band);color:var(--bandink);border-color:transparent}
+button.gold{background:var(--goldbg);border-color:var(--gold);color:var(--ink)}
+button.link{border:0;background:none;color:var(--mute);padding:8px 10px;min-height:36px;text-decoration:underline}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{font:inherit;font-size:17px;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);max-width:100%}
+textarea{min-height:90px;width:100%}
+label.f{display:grid;gap:4px;font-weight:600;font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;justify-content:space-between;margin-bottom:18px}
+.stats{display:flex;flex-wrap:wrap;gap:22px;margin:6px 0 22px;color:var(--mute)}
+.stats b{display:block;font-size:28px;color:var(--ink);font-family:"EB Garamond",serif;line-height:1}
+.note{background:var(--goldbg);border:1px solid var(--gold);border-radius:12px;padding:12px 16px;margin-bottom:18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.day{display:grid;grid-template-columns:110px minmax(0,1fr);gap:18px;padding:18px 0;border-top:1px solid var(--line)}
+.dhead{line-height:1.1}
+.dhead .dn{font-family:"EB Garamond",serif;font-size:44px;font-weight:600}
+.dhead .dw{font-weight:700}.dhead .dm{color:var(--mute);font-size:14px}
+.dhead.today .dw::after{content:" · Today";color:var(--gold)}
+.masses{display:grid;gap:14px}
+.mass{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;border-left:8px solid var(--lc,#888)}
+.mh{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-bottom:10px}
+.mt{font-family:"EB Garamond",serif;font-size:28px;font-weight:600;white-space:nowrap}
+.mh h3{font-size:20px}
+.tag{font-size:13px;color:var(--mute)}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 14px;list-style:none;margin:0;padding:0}
+.slot{display:grid;gap:2px}
+.slot .rl{font-size:13px;font-weight:700;color:var(--mute)}
+.slot select{width:100%}
+.slot.open select{border-style:dashed;border-color:var(--gold);background:#fbf1d6;box-shadow:0 0 10px 2px rgba(184,145,58,.45);animation:glow 2.4s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 3px 0 rgba(184,145,58,.25)}}
+@media (prefers-reduced-motion:reduce){.slot.open select{animation:none}}
+.dhead.needs .dn{color:var(--gold);text-shadow:0 0 12px rgba(184,145,58,.6)}
+.note.cx{background:#fbeceb;border-color:var(--bad)}
+.flag{font-size:13px;font-weight:600;border-radius:6px;padding:1px 6px;justify-self:start}
+.flag.bad{color:var(--bad);background:var(--badbg)}.flag.warn{color:var(--warn);background:var(--warnbg)}
+.macts{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.mnote{font-size:14px;color:var(--mute);margin:-4px 0 8px}
+.hl select{box-shadow:0 0 0 3px var(--gold)}
+.empty{padding:40px 0;text-align:center;color:var(--mute)}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute)}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:2px 10px;white-space:nowrap}
+.chip button{min-height:0;padding:0 0 0 6px;border:0;background:none;color:var(--mute)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px}
+section.box{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--card)}
+section.box h2{font-size:26px;margin-bottom:10px}
+.mute{color:var(--mute)}
+.sheet{border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--bg)}
+.sheet h2{font-size:28px}
+.sheet td,.sheet th{font-size:15px;padding:6px 8px}
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#120a1c99}
+dialog form{padding:22px;display:grid;gap:14px;max-height:88vh;overflow:auto}
+dialog h2{font-size:28px}
+.rc{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.rc label{display:flex;gap:8px;align-items:center}
+.rc input[type=number]{width:70px}
+.home{color:var(--bandink);opacity:.8;text-decoration:none;font-variant-caps:all-small-caps;letter-spacing:.12em;font-size:17px}
+.gate{max-width:480px;margin:0 auto;display:grid;gap:14px;background:var(--card);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:3px;padding:22px}.gerr{color:var(--bad);font-style:italic;min-height:1.4em;margin:0}
+.ann.old{opacity:.65}.lg{border-top:1px solid var(--line);padding-top:10px}.su{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:start;border-top:1px solid var(--line);padding:12px 0}.su ul{margin:4px 0;padding-left:20px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;gap:12px;align-items:center;z-index:9;max-width:92vw}
+#toast button{min-height:36px;padding:4px 12px;background:transparent;color:inherit;border-color:currentColor}
+.scroll{overflow-x:auto}
+@media(max-width:600px){.day{grid-template-columns:1fr;gap:8px}.dhead{display:flex;gap:10px;align-items:baseline}.dhead .dn{font-size:32px}
+table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.mass{transition:border-color .2s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <a class="home" href="/">Father&rsquo;s Tool Box</a>
+  <div class="top"><div><h1 id="pname">Extraordinary Ministers and Lectors</h1><div class="sub">Schedule for Masses and homebound visits</div></div><div id="status">Loading…</div></div>
+  <nav aria-label="Sections"><a href="#schedule">Schedule</a><a href="#servers">Ministers</a><a href="#masses">Masses &amp; times</a><a href="#news">Announcements</a><a href="#share">Print &amp; share</a></nav>
+</div></header>
+<section id="gate" class="band"><form id="gform" class="box gate"><h2>Enter the password</h2><p class="mute">This schedule is private. Type the password you were given for the parish tools.</p><label class="f">Password<input id="pw" type="password" autocomplete="current-password" required></label><button type="submit" class="pri">Open the schedule</button><p id="gerr" class="gerr" role="alert"></p></form></section>
+<main class="band" id="main" hidden><div class="wrap" id="view"></div></main>
+<dialog id="dlg"><form id="dform" method="dialog"></form></dialog>
+<div id="toast" role="status"><span id="tmsg"></span><button type="button" id="tundo">Undo</button></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const today=ymd(new Date());
+const isDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s));
+const fmtTime=t=>{if(!/^\d{2}:\d{2}$/.test(t||''))return '';let[h,m]=t.split(':').map(Number);if((h===23&&m>=59)||(h===0&&m===0))return 'Midnight';const ap=h>=12?'PM':'AM';h=h%12||12;return `${h}:${pad(m)} ${ap}`};
+const DOW=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtDate=s=>{const d=parse(s);return `${DOW[d.getDay()].slice(0,3)} ${MON[d.getMonth()]} ${d.getDate()}`};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+const ROLES={Host:'EMHC',Lector:'Lector',Cup:'Precious Blood',Homebound:'Homebound visit'};
+const ROLE_ORDER=Object.keys(ROLES);
+const SCARCE=['Homebound','Lector','Host','Cup'];
+const TYPES={weekday:'Weekday',sunday:'Sunday / weekend',solemn:'Solemnity / holy day',visit:'Homebound or hospital visit'};
+const DEFAULT_CONFIG={parish:'',presets:{weekday:['Host','Host','Host','Lector'],sunday:['Host','Host','Host','Lector'],solemn:['Host','Host','Host','Lector'],visit:['Homebound','Homebound']},
+ recurring:[{dow:6,time:'16:00',type:'sunday',title:'Vigil Mass'},{dow:0,time:'09:00',type:'sunday',title:'Sunday Mass'},{dow:0,time:'11:00',type:'sunday',title:'Sunday Mass'}]};
+const LEVELS=['Commissioned','Renewal due','In formation'];
+
+/* liturgical calendar */
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return ymd(new Date(y,mo-1,da))}
+function advent(y){const c=new Date(y,11,25),w=c.getDay();return addDays(ymd(new Date(y,11,25-(w===0?7:w))),-21)}
+function baptism(y){for(let d=2;d<=8;d++){const dt=new Date(y,0,d);if(dt.getDay()===0)return ymd(new Date(y,0,d>=7?d+1:d+7))}}
+const LC={violet:'#6a3596',white:'#c9a227',rose:'#d9779b',green:'#2e7d4f',red:'#b3261e'};
+function season(s){const y=+s.slice(0,4),a=advent(y),e=easter(y);
+ if(s===addDays(a,14)||s===addDays(e,-21))return{n:'Rose Sunday',c:'rose'};
+ if(s>=a&&s<`${y}-12-25`)return{n:'Advent',c:'violet'};
+ if(s>=`${y}-12-25`||s<=baptism(y))return{n:'Christmas',c:'white'};
+ if(s===addDays(e,-7)||s===addDays(e,-2)||s===addDays(e,49))return{n:'Holy Week & Pentecost',c:'red'};
+ if(s>=addDays(e,-46)&&s<addDays(e,-3))return{n:'Lent',c:'violet'};
+ if(s>=addDays(e,-3)&&s<=addDays(e,49))return{n:'Easter',c:'white'};
+ return{n:'Ordinary Time',c:'green'}}
+function feasts(from){const out=[],y0=+from.slice(0,4);
+ for(const y of[y0,y0+1]){const e=easter(y);let ic=`${y}-12-08`;if(parse(ic).getDay()===0)ic=addDays(ic,1);
+  out.push([ic,'Immaculate Conception','white'],[`${y}-12-12`,'Our Lady of Guadalupe','white'],[`${y}-12-24`,'Christmas Eve (Vigil / Midnight)','white'],[`${y}-12-25`,'Christmas Day','white'],[`${y}-01-01`,'Mary, Mother of God','white'],
+  [addDays(e,-46),'Ash Wednesday','violet'],[addDays(e,-7),'Palm Sunday','red'],[addDays(e,-3),'Holy Thursday','white'],[addDays(e,-2),'Good Friday','red'],[addDays(e,-1),'Easter Vigil','white'],[e,'Easter Sunday','white'],
+  [addDays(e,39),'Ascension (Thursday; many dioceses move it to Sunday)','white'],[addDays(e,49),'Pentecost','red'],[`${y}-08-15`,'Assumption','white'],[`${y}-11-01`,'All Saints','white'])}
+ const end=addDays(from,380);return out.filter(f=>f[0]>=from&&f[0]<=end).sort((a,b)=>a[0]<b[0]?-1:1)}
+
+/* state & storage */
+const S={config:null,servers:{},masses:{},signups:{},notices:{},announcements:{}};
+let db=null,mode='local',ro=false,dl=null,loaded={servers:false,masses:false,config:false};
+const LS='emhc-schedule-v1';
+const cfg=()=>{const c=S.config||{};return{...c,parish:c.parish||'',presets:{...DEFAULT_CONFIG.presets,...(c.presets||{})},recurring:Array.isArray(c.recurring)?c.recurring:DEFAULT_CONFIG.recurring}};
+function lsLoad(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){S.config=j.config||null;S.servers=j.servers||{};S.masses=j.masses||{}}}catch(e){}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+const q={};const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function queue(path,fn){const e=q[path]||(q[path]={busy:false,next:null});e.next=fn;if(!e.busy)drain(e)}
+async function drain(e){e.busy=true;while(e.next){const f=e.next;e.next=null;try{await f()}catch(err){if(err&&err.code==='unavailable'){await sleep(400+Math.random()*900);try{await f()}catch(x){fail(x)}}else fail(err)}}e.busy=false}
+function fail(err){const c=err&&err.code;if(c==='invalid_argument'||c==='not_granted'||c==='revoked'){ro=true;status('View only: changes can’t be saved here');render()}else if(c==='quota_exceeded'){toast('Storage is full. Delete some old Masses, then try again.')}else toast('A change could not be saved. Check your connection and try again.')}
+function ref(kind,id){return kind==='config'?db.doc('config/main'):db.doc(kind+'/'+id)}
+const API='/api/schedules?m=ministers',PW_KEY='ftb.schedules.pw';let pw='',pending=[],ptimer=null,saving=false,stamp=null;
+async function api(method,body){const r=await fetch(API,{method,headers:{'x-admin-password':pw,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});let j={};try{j=await r.json()}catch(e){}if(!r.ok){const e=new Error(j.error||'Could not reach the site. Check your connection.');e.status=r.status;throw e}return j}
+function take(j){const d=j.data||{};S.config=d.config||null;S.servers=d.servers||{};S.masses=d.masses||{};S.signups=d.signups||{};S.notices=d.notices||{};S.announcements=d.announcements||{};stamp=j.updated_at||null}
+function apply(kind,id,body){if(kind==='config')S.config=body;else if(body)S[kind][id]=body;else delete S[kind][id];
+ pending=pending.filter(o=>!(o.kind===kind&&o.id===id));pending.push({kind,id,body});clearTimeout(ptimer);ptimer=setTimeout(flush,400);status('Saving…')}
+async function flush(){if(saving||!pending.length)return;saving=true;const ops=pending;pending=[];
+ try{const j=await api('POST',{ops});if(!pending.length){take(j);render()}status('All changes saved')}
+ catch(e){const keep=ops.filter(o=>!pending.some(p=>p.kind===o.kind&&p.id===o.id));pending=keep.concat(pending);
+  if(e.status===401){status('Not saved');lock('Your password was not accepted. Type it again to keep working.')}
+  else if(e.status===413||e.status===400){pending=[];toast(e.message);status('Not saved')}
+  else{status('Not saved yet. Trying again…');ptimer=setTimeout(flush,5000)}}
+ saving=false;if(pending.length&&!ptimer)flush()}
+async function refresh(){if(saving||pending.length||dlg.open||document.visibilityState!=='visible')return;try{const j=await api('GET');if(j.updated_at!==stamp){take(j);render()}}catch(e){if(e.status===401)lock('Type the password again to keep working.')}}
+function lock(msg){$('#main').hidden=true;$('#gate').hidden=false;$('#gerr').textContent=msg||'';try{localStorage.removeItem(PW_KEY)}catch(e){}}
+async function unlock(p){pw=p;const j=await api('GET');take(j);try{localStorage.setItem(PW_KEY,p)}catch(e){}$('#gate').hidden=true;$('#main').hidden=false;mode='api';status('All changes saved');render();if(pending.length)flush()}
+let undo=[];
+function change(list,msg){if(ro)return;const g=list.map(c=>({kind:c.kind,id:c.id,prev:c.kind==='config'?S.config:(S[c.kind][c.id]||null)}));undo.push(g);if(undo.length>30)undo.shift();
+ for(const c of list)apply(c.kind,c.id,c.body);render();if(msg)toast(msg,true)}
+function doUndo(){const g=undo.pop();if(!g)return;for(const c of g)apply(c.kind,c.id,c.prev?JSON.parse(JSON.stringify(c.prev)):null);render();toast('Undone')}
+let tt;function toast(m,u){$('#tmsg').textContent=m;$('#tundo').style.display=u?'':'none';$('#toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>$('#toast').style.display='none',6000)}
+function status(t){$('#status').textContent=t}
+
+/* helpers */
+const servers=()=>Object.entries(S.servers).map(([id,s])=>({...s,id})).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+const masses=(from,to)=>Object.entries(S.masses).map(([id,m])=>({...m,id})).filter(m=>isDate(m.date)&&(!from||m.date>=from)&&(!to||m.date<=to)).sort((a,b)=>(a.date+a.time)<(b.date+b.time)?-1:1);
+const sname=id=>S.servers[id]?.name||'(removed)';
+const away=(s,d)=>(s.away||[]).some(a=>d>=a.from&&d<=(a.to||a.from));
+const qual=(s,r)=>(s.roles||[]).includes(r);
+const slotsOf=m=>Array.isArray(m.slots)?m.slots:[];
+const akey=(d,t)=>parse(d).getDay()+'-'+t;
+const FREQ={often:'As often as needed',weekly:'About once a week',twice:'About twice a month',monthly:'About once a month'};
+const FCAP={often:99,weekly:5,twice:2,monthly:1},FWT={often:3,weekly:2,twice:1,monthly:1};
+function monthLoad(){const o={};for(const m of masses())for(const x of slotsOf(m))if(x.sid){const k=x.sid+'|'+m.date.slice(0,7);o[k]=(o[k]||0)+1}return o}
+const alabel=k=>{if(k==='holy')return 'Holy days';const[d,t]=String(k).split('-');return DOW[+d]?DOW[+d].slice(0,3)+' '+fmtTime(t):''};
+const unavail=(s,m)=>{const a=s.avail;if(!Array.isArray(a)||!a.length)return false;const k=akey(m.date,m.time);if(cfg().recurring.some(r=>r.dow+'-'+r.time===k))return !a.includes(k);return m.type==='solemn'&&!a.includes('holy')};
+function roleLabels(sl){const tot={},n={};sl.forEach(x=>tot[x.role]=(tot[x.role]||0)+1);return sl.map(x=>{n[x.role]=(n[x.role]||0)+1;return (ROLES[x.role]||x.role)+(tot[x.role]>1?' '+n[x.role]:'')})}
+function dayLoad(){const m={};for(const x of masses())for(const sl of slotsOf(x))if(sl.sid){(m[x.date]||(m[x.date]={}))[sl.sid]=((m[x.date]||{})[sl.sid]||0)+1}return m}
+function issues(m,i,dl){const sl=slotsOf(m)[i],s=S.servers[sl.sid];if(!sl.sid)return[];if(!s)return[['bad','Removed from roster']];const out=[];
+ if(away(s,m.date))out.push(['bad','Away this day']);
+ if(unavail(s,m))out.push(['warn','Not available at this time']);
+ if(s.freq&&FCAP[s.freq]<99){const n=masses(m.date.slice(0,7)+'-01',m.date.slice(0,7)+'-31').filter(x=>slotsOf(x).some(y=>y.sid===sl.sid)).length;if(n>FCAP[s.freq])out.push(['warn','More often than they asked'])}
+ if(slotsOf(m).filter(x=>x.sid===sl.sid).length>1)out.push(['bad','Has two roles here']);
+ if(s.active===false)out.push(['warn','Inactive']);
+ if(!qual(s,sl.role))out.push(['warn','Not set for this station']);
+ const per=(dl[m.date]||{})[sl.sid]||0,here=slotsOf(m).filter(x=>x.sid===sl.sid).length;if(per-here>0)out.push(['warn','Also at another Mass today']);
+ return out}
+function counts(from,to){const c={},last={};for(const m of masses(from,to))for(const sl of slotsOf(m))if(sl.sid)c[sl.sid]=(c[sl.sid]||0)+1;
+ for(const m of masses(null,addDays(today,-1)))for(const sl of slotsOf(m))if(sl.sid)last[sl.sid]=m.date;return{c,last}}
+function newMass(date,time,type,title,colour){const p=cfg().presets[type]||['Host'];return{date,time,type,title:title||'',colour:colour||'',notes:'',slots:p.map(r=>({role:r,sid:''}))}}
+const mid=(d,t)=>`m-${d}-${(t||'0000').replace(':','')}`;
+
+/* range */
+// The parish schedules four months at a time (Darwin, Dec 2026), so that is the default view and stretch.
+const addMonths=(s,n)=>{const d=parse(s);d.setMonth(d.getMonth()+n);return ymd(d)},fourMonths=s=>addDays(addMonths(s,4),-1);
+const RANGES={'4m':'Next 4 months','7':'Next 7 days','14':'Next 14 days','31':'Next 31 days',xmas:'Christmas season',custom:'Choose dates'};
+let R={k:'4m',from:today,to:fourMonths(today),open:false,find:''};
+function setRange(k){R.k=k;const y=+today.slice(0,4)-(today.slice(5)<'06'?1:0);if(k==='xmas'){R.from=`${y}-12-24`;R.to=baptism(y+1)}else if(k==='4m'){R.from=today;R.to=fourMonths(today)}else if(k!=='custom'){R.from=today;R.to=addDays(today,+k-1)}}
+
+/* autofill */
+function autofill(from,to){const list=masses(from,to);const{c,last}=counts(from,to);const dl=dayLoad(),ml=monthLoad();const ss=servers().filter(s=>s.active!==false);const ch=[];let n=0;
+ for(const m of list){const sl=JSON.parse(JSON.stringify(slotsOf(m)));let changed=false;
+  const order=sl.map((x,i)=>i).sort((a,b)=>SCARCE.indexOf(sl[a].role)-SCARCE.indexOf(sl[b].role));
+  for(const i of order){if(sl[i].sid)continue;const used=new Set(sl.map(x=>x.sid).filter(Boolean));
+   const cand=ss.filter(s=>qual(s,sl[i].role)&&!away(s,m.date)&&!unavail(s,m)&&!used.has(s.id)&&!((dl[m.date]||{})[s.id])&&(ml[s.id+'|'+m.date.slice(0,7)]||0)<(FCAP[s.freq]||99))
+    .sort((a,b)=>(c[a.id]||0)/(FWT[a.freq]||1)-(c[b.id]||0)/(FWT[b.freq]||1)||String(last[a.id]||'').localeCompare(String(last[b.id]||''))||String(a.name).localeCompare(String(b.name)));
+   if(!cand.length)continue;const p=cand[0];sl[i].sid=p.id;c[p.id]=(c[p.id]||0)+1;ml[p.id+'|'+m.date.slice(0,7)]=(ml[p.id+'|'+m.date.slice(0,7)]||0)+1;(dl[m.date]||(dl[m.date]={}))[p.id]=1;changed=true;n++}
+  if(changed){const b={...S.masses[m.id],slots:sl};ch.push({kind:'masses',id:m.id,body:b})}}
+ if(!n){toast('No open station could be filled. Check who serves which station and who is away.');return}
+ change(ch,`Filled ${n} open station${n>1?'s':''}`)}
+
+/* views */
+function nav(){const h=location.hash.slice(1)||'schedule';document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+h));return h}
+function render(){const v=nav();$('#pname').textContent=cfg().parish?cfg().parish+': Extraordinary Ministers and Lectors':'Extraordinary Ministers and Lectors';
+ const html=v==='servers'?vServers():v==='masses'?vMasses():v==='share'?vShare():v==='news'?vNews():vSchedule();
+ const ae=document.activeElement,aid=ae&&ae.id,pos=ae&&ae.type==='search'?ae.selectionStart:null,sx=scrollX,sy=scrollY;$('#view').innerHTML=html;const ne=aid&&document.getElementById(aid);if(ne&&!dlg.open){ne.focus();if(pos!=null)try{ne.setSelectionRange(pos,pos)}catch(e){}}scrollTo(sx,sy)}
+
+function rangeCtl(){return `<label class="f">Show<select id="rk">${Object.entries(RANGES).map(([k,t])=>`<option value="${k}"${R.k===k?' selected':''}>${t}</option>`).join('')}</select></label>
+ <label class="f">From<input type="date" id="rf" value="${esc(R.from)}"></label><label class="f">To<input type="date" id="rt" value="${esc(R.to)}"></label>`}
+
+const SIGNUP_URL=location.origin+'/schedules/ministers/signup/',ME_URL=location.origin+'/schedules/ministers/me/',MINISTER_API='/api/minister';
+const signups=()=>Object.entries(S.signups||{}).map(([id,u])=>({...u,id})).sort((a,b)=>String(a.created).localeCompare(String(b.created)));
+const stillOpen=(p)=>{const m=S.masses[p.mass];return !!m&&slotsOf(m).some(x=>x.role===p.role&&!x.sid)};
+function vSignups(){const su=signups();if(!su.length)return '';
+ return `<section class="box" style="margin-bottom:28px"><h2>New sign-ups</h2><p class="mute">From the online sign-up form. Add to schedule puts the person on the roster with the roles and Mass times they gave. Auto-fill then only places them at those times.</p>
+ ${su.map(u=>`<div class="su"><div><b>${esc(u.name)}</b> <span class="tag">sent ${esc(fmtDate(String(u.created||'').slice(0,10)))}</span>
+ <div class="tag">${esc([u.email,u.phone].filter(Boolean).join(' · '))}${(u.roles||[]).length?' · '+esc(u.roles.map(r=>ROLES[r]||r).join(', ')):''}</div>
+ ${(u.times||[]).length?`<div class="tag">Available: ${esc(u.times.map(alabel).filter(Boolean).join(', '))}</div>`:''}${u.freq?`<div class="tag">Would like to serve: ${esc(FREQ[u.freq]||'')}</div>`:''}
+ ${(u.picks||[]).length?`<ul>${u.picks.map(p=>`<li>${esc(fmtDate(p.date))}, ${esc(fmtTime(p.time))}: ${esc(ROLES[p.role]||p.role)}${stillOpen(p)?'':' <span class="flag warn">no longer open</span>'}</li>`).join('')}</ul>`:''}
+ ${u.notes?`<p class="mnote">${esc(u.notes)}</p>`:''}</div>
+ ${ro?'':`<div class="row"><button type="button" class="pri" data-act="addsu" data-u="${esc(u.id)}">Add to schedule</button><button type="button" data-act="dropsu" data-u="${esc(u.id)}">Dismiss</button></div>`}</div>`).join('')}</section>`}
+function addSignup(id){const u=S.signups[id];if(!u)return;const norm=x=>String(x||'').trim().toLowerCase();
+ let sid=Object.keys(S.servers).find(k=>norm(S.servers[k].name)===norm(u.name));const contact=[u.email,u.phone].filter(Boolean).join(', ');const roles=(u.roles||[]).filter(r=>ROLES[r]);const times=(u.times||[]).map(String);let person;
+ if(sid){const o=S.servers[sid];person={...o,login:o.login||String(u.email||'').toLowerCase(),phone:o.phone||u.phone||'',roles:[...new Set([...(o.roles||[]),...roles])],avail:times.length?times:(o.avail||[]),freq:u.freq||o.freq||'',contact:o.contact||contact,notes:[o.notes,u.notes].filter(Boolean).join(' / ')}}
+ else{sid='s-'+uid();person={name:String(u.name||'').slice(0,100),level:'Commissioned',login:String(u.email||'').toLowerCase(),phone:u.phone||'',roles,avail:times,freq:u.freq||'',contact,away:[],notes:u.notes||'',active:true}}
+ const list=[{kind:'servers',id:sid,body:person}],touched={};let placed=0,missed=0;
+ for(const p of u.picks||[]){const m=touched[p.mass]||(S.masses[p.mass]?JSON.parse(JSON.stringify(S.masses[p.mass])):null);if(!m){missed++;continue}
+  const sl=slotsOf(m);if(sl.some(x=>x.sid===sid))continue;const i=sl.findIndex(x=>x.role===p.role&&!x.sid);if(i<0){missed++;continue}sl[i].sid=sid;touched[p.mass]=m;placed++}
+ for(const[k,m]of Object.entries(touched))list.push({kind:'masses',id:k,body:m});list.push({kind:'signups',id,body:null});
+ change(list,`${person.name} added${placed?`, ${placed} place${placed>1?'s':''} filled`:''}${missed?`; ${missed} already taken`:''}`)}
+const notices=()=>Object.entries(S.notices||{}).map(([id,n])=>({...n,id})).sort((a,b)=>String(a.created).localeCompare(String(b.created)));
+function vNotices(){return notices().map(n=>n.kind==='take'?`<div class="note"><span><b>${esc(n.name)}</b> took the open ${esc(ROLES[n.role]||n.role)} place at the ${esc(fmtTime(n.time))} ${esc(n.title||'Mass')} on ${esc(fmtDate(n.date))}.</span>${ro?'':`<span class="row"><button type="button" data-act="seecx" data-d="${esc(n.date)}">Show that day</button><button type="button" data-act="dropcx" data-n="${esc(n.id)}">Dismiss</button></span>`}</div>`:`<div class="note cx"><span><b>${esc(n.name)}</b> cancelled ${esc(ROLES[n.role]||n.role)} at the ${esc(fmtTime(n.time))} ${esc(n.title||'Mass')} on ${esc(fmtDate(n.date))}${n.short?' <span class="flag bad">short notice</span>':''}. The place is open again${n.told?`, and ${n.told} ${n.told===1?'minister':'ministers'} free then ${n.told===1?'was':'were'} emailed`:''}.</span>${ro?'':`<span class="row"><button type="button" data-act="seecx" data-d="${esc(n.date)}">Show that day</button><button type="button" data-act="dropcx" data-n="${esc(n.id)}">Dismiss</button></span>`}</div>`).join('')}
+const news=()=>Object.entries(S.announcements||{}).map(([id,a])=>({...a,id})).sort((a,b)=>String(b.created).localeCompare(String(a.created)));
+function vNews(){const list=news();
+ return `${ro?'':`<section class="box" style="margin-bottom:28px"><h2>New announcement</h2><p class="mute">Shows at the top of every minister’s own page until the date you choose. You can also email it to everyone.</p>
+ <label class="f">Title<input id="ntitle" maxlength="150" placeholder="e.g. Training for new lectors"></label>
+ <label class="f">Message<textarea id="ntext" maxlength="4000" style="min-height:140px" placeholder="What everyone should know"></textarea></label>
+ <div class="row"><label class="f">Show until (optional)<input type="date" id="nuntil" value="${addDays(today,30)}"></label><label class="row" style="align-items:center;gap:6px;min-height:44px"><input type="checkbox" id="nmail" style="min-height:0"${mode==='api'?'':' disabled'}> Also email it to every minister</label></div>
+ <div class="row" style="margin-top:10px"><button type="button" class="pri" data-act="postnews">Post announcement</button></div></section>`}
+ <h2 style="font-size:32px">Announcements</h2>
+ ${list.length?list.map(a=>`<article class="box ann${a.until&&a.until<today?' old':''}" style="margin-top:14px"><div class="bar" style="margin:0"><h3 style="margin:0">${esc(a.title||'Announcement')}</h3>${ro?'':`<div class="row">${a.emailed?'':`<button type="button" data-act="mailnews" data-n="${esc(a.id)}"${mode==='api'?'':' disabled'}>Email it</button>`}<button type="button" class="link" data-act="delnews" data-n="${esc(a.id)}">Delete</button></div>`}</div>
+  <p class="mute" style="margin:4px 0 8px">Posted ${esc(fmtDate(String(a.created||'').slice(0,10)))}${a.until?(a.until<today?' · no longer showing':` · showing until ${esc(fmtDate(a.until))}`):' · showing until deleted'}${a.emailed?` · emailed to ${a.emailed}`:''}</p>
+  <p style="white-space:pre-wrap;margin:0">${esc(a.text||'')}</p></article>`).join(''):'<div class="empty">No announcements yet.</div>'}`}
+const confirmMail=b=>{if(b.dataset.sure)return true;b.dataset.sure='1';b.textContent='Tap again to email everyone';return false};
+async function mailNews(id,tries=0){const a=S.announcements[id];if(!a)return;toast('Sending…');
+ try{const r=await fetch(MINISTER_API,{method:'POST',headers:{'x-admin-password':pw,'content-type':'application/json'},body:JSON.stringify({action:'announce',id})});const j=await r.json().catch(()=>({}));if(r.status===404&&tries<4){await flush();setTimeout(()=>mailNews(id,tries+1),700);return}if(!r.ok)throw new Error(j.error||'Could not send the emails.');
+  if(j.data&&!pending.length){take({data:j.data,updated_at:stamp});render()}toast(`Emailed to ${j.emailed} minister${j.emailed===1?'':'s'}`)}catch(x){toast(x.message)}}
+function vSchedule(){const list=masses(R.from,R.to),dl=dayLoad(),ss=servers();let slots=0,filled=0,bad=0;
+ const samp=ss.some(s=>s.sample);
+ const byDay={};for(const m of list){(byDay[m.date]||(byDay[m.date]=[])).push(m);slotsOf(m).forEach((x,i)=>{slots++;if(x.sid)filled++;if(issues(m,i,dl).some(z=>z[0]==='bad'))bad++})}
+ const f=R.find.trim().toLowerCase();
+ const days=Object.keys(byDay).map(d=>{const dt=parse(d),ms=byDay[d].filter(m=>!R.open||slotsOf(m).some(x=>!x.sid));if(!ms.length)return '';
+  const needs=d>=today&&ms.some(m=>slotsOf(m).some(x=>!x.sid));
+  return `<div class="day"><div class="dhead${d===today?' today':''}${needs?' needs':''}"><div class="dn">${dt.getDate()}</div><div><div class="dw">${DOW[dt.getDay()]}</div><div class="dm">${MON[dt.getMonth()]} ${dt.getFullYear()} · ${esc(season(d).n)}</div></div></div>
+  <div class="masses">${ms.map(m=>massCard(m,dl,ss,f)).join('')}</div></div>`}).join('');
+ return `${vNotices()}${signups().length&&!ro?`<div class="note"><span>${signups().length} new sign-up${signups().length>1?'s':''} from the online form.</span><a class="btn" href="#servers">Review sign-ups</a></div>`:''}${samp?`<div class="note"><span>The ministers listed now are samples so you can try things out. Add your own on the Ministers tab, then remove the samples.</span><button type="button" data-act="rmsample">Remove sample ministers</button></div>`:''}
+ <div class="bar"><div class="row">${rangeCtl()}<label class="f">Find a minister<input id="find" type="search" placeholder="Name" value="${esc(R.find)}"></label></div>
+ <div class="row"><label class="row" style="align-items:center;gap:6px;min-height:44px"><input type="checkbox" id="openonly"${R.open?' checked':''} style="min-height:0"> Only Masses with open stations</label></div></div>
+ <div class="bar"><div class="stats"><div><b>${list.length}</b>Masses</div><div><b>${filled}/${slots}</b>stations filled</div><div><b style="color:${bad?'var(--bad)':'inherit'}">${bad}</b>conflicts</div></div>
+ <div class="row">${ro?'':`<button type="button" class="gold" data-act="fill"${filled===slots?' disabled':''}>Fill open stations fairly</button><button type="button" class="pri" data-act="addmass">Add a Mass</button>`}</div></div>
+ ${days||`<div class="empty"><p>No Masses in these dates yet.</p>${ro?'':'<p><a class="btn" href="#masses">Set up Mass times</a></p>'}</div>`}`}
+
+function massCard(m,dl,ss,f){const sl=slotsOf(m),labs=roleLabels(sl),lc=LC[m.colour]||LC[season(m.date).c];
+ return `<article class="mass" style="--lc:${lc}"><div class="mh"><span class="mt">${esc(fmtTime(m.time))}</span><h3>${esc(m.title||TYPES[m.type]||'Mass')}</h3><span class="tag">${esc(TYPES[m.type]||'')}</span></div>
+ ${m.notes?`<p class="mnote">${esc(m.notes)}</p>`:''}
+ <ul class="slots">${sl.map((x,i)=>{const is=issues(m,i,dl),hit=f&&x.sid&&sname(x.sid).toLowerCase().includes(f);
+  const used=new Set(sl.map(y=>y.sid));const opt=s=>{const n=[];if(away(s,m.date))n.push('away');else if(unavail(s,m))n.push('not their time');if(!qual(s,x.role))n.push('other station');if(s.active===false)n.push('inactive');if(used.has(s.id)&&s.id!==x.sid)n.push('already here');else if((dl[m.date]||{})[s.id]&&s.id!==x.sid)n.push('other Mass today');return [n.length===0,`<option value="${esc(s.id)}"${s.id===x.sid?' selected':''}>${esc(s.name)}${n.length?' ('+n.join(', ')+')':''}</option>`]};
+  const os=ss.map(opt),good=os.filter(o=>o[0]).map(o=>o[1]).join(''),rest=os.filter(o=>!o[0]).map(o=>o[1]).join('');
+  const lost=x.sid&&!S.servers[x.sid]?`<option value="${esc(x.sid)}" selected>(removed)</option>`:'';
+  return `<li class="slot${x.sid?'':' open'}${hit?' hl':''}"><span class="rl">${esc(labs[i])}</span><select data-slot="${i}" data-m="${esc(m.id)}" aria-label="${esc(labs[i])} at ${esc(fmtTime(m.time))}"${ro?' disabled':''}><option value="">Open</option>${lost}${good?`<optgroup label="Available">${good}</optgroup>`:''}${rest?`<optgroup label="Others">${rest}</optgroup>`:''}</select>${is.map(z=>`<span class="flag ${z[0]}">${esc(z[1])}</span>`).join('')}</li>`}).join('')}</ul>
+ ${ro?'':`<div class="macts"><button type="button" class="link" data-act="editmass" data-m="${esc(m.id)}">Edit Mass &amp; stations</button><button type="button" class="link" data-act="clearmass" data-m="${esc(m.id)}">Clear names</button><button type="button" class="link" data-act="delmass" data-m="${esc(m.id)}">Delete</button></div>`}</article>`}
+
+function vServers(){const ss=servers(),{c,last}=counts(today,addDays(today,30));const next={};for(const m of masses(today))for(const x of slotsOf(m))if(x.sid&&!next[x.sid])next[x.sid]=m.date;
+ const rows=ss.map(s=>`<tr><td><b>${esc(s.name)}</b>${s.sample?' <span class="tag">sample</span>':''}${s.active===false?' <span class="tag">inactive</span>':''}${s.login?' <span class="tag">has login</span>':''}${s.contact?`<div class="tag">${esc(s.contact)}</div>`:''}</td>
+ <td>${esc(s.level||'')}</td><td><div class="chips">${(s.roles||[]).map(r=>`<span class="chip">${esc(ROLES[r]||r)}</span>`).join('')}</div></td>
+ <td>${(s.avail||[]).length?esc(s.avail.map(alabel).filter(Boolean).join(', ')):'<span class="mute">Any</span>'}${s.freq?`<div class="tag">${esc(FREQ[s.freq]||'')}</div>`:''}</td>
+ <td class="n">${c[s.id]||0}</td><td>${next[s.id]?esc(fmtDate(next[s.id])):'<span class="mute">None</span>'}</td><td>${last[s.id]?esc(fmtDate(last[s.id])):''}</td>
+ <td><div class="chips">${(s.away||[]).filter(a=>(a.to||a.from)>=today).map(a=>`<span class="chip">${esc(fmtDate(a.from))}${a.to&&a.to!==a.from?' – '+esc(fmtDate(a.to)):''}</span>`).join('')}</div></td>
+ <td>${ro?'':`<button type="button" class="link" data-act="editsrv" data-s="${esc(s.id)}">Edit</button>`}</td></tr>`).join('');
+ return `${vSignups()}<div class="bar"><div><h2 style="font-size:32px">Ministers</h2><p class="mute" style="margin:4px 0 0">${ss.filter(s=>s.active!==false).length} active. Counts cover the next 31 days.</p></div>${ro?'':'<button type="button" class="pri" data-act="addsrv">Add a minister</button>'}</div>
+ ${ss.length?`<table class="stack"><thead><tr><th>Name</th><th>Level</th><th>Serves</th><th>Available</th><th class="n">Next 31 days</th><th>Next scheduled</th><th>Last served</th><th>Away</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="empty">No ministers yet. Add them one at a time, or paste a list below.</div>'}
+ ${ro?'':`<section class="box" style="margin-top:28px"><h2>Add several at once</h2><p class="mute">One name per line. Each is added as commissioned as an EMHC; edit anyone afterwards to mark lectors and homebound visitors.</p><textarea id="bulk" placeholder="Name, one per line"></textarea><div class="row" style="margin-top:10px"><button type="button" data-act="bulk">Add these ministers</button></div></section>`}`}
+
+function vMasses(){const c=cfg();const fs=feasts(today);
+ return `<div class="cols"><section class="box"><h2>Parish</h2><label class="f">Parish or chapel name<input id="parish" value="${esc(c.parish)}" placeholder="e.g. St. Joseph Parish"${ro?' disabled':''}></label>
+ <h2 style="margin-top:22px">Regular Mass times</h2><p class="mute">These are used when you create a run of Masses below.</p>
+ <table class="stack"><thead><tr><th>Day</th><th>Time</th><th>Kind</th><th>Name</th><th></th></tr></thead><tbody>${c.recurring.map((r,i)=>`<tr><td>${DOW[r.dow]}</td><td>${esc(fmtTime(r.time))}</td><td>${esc(TYPES[r.type]||'')}</td><td>${esc(r.title||'')}</td><td>${ro?'':`<button type="button" class="link" data-act="delrec" data-i="${i}">Remove</button>`}</td></tr>`).join('')}</tbody></table>
+ ${ro?'':`<div class="row" style="margin-top:12px"><label class="f">Day<select id="rdow">${DOW.map((d,i)=>`<option value="${i}">${d}</option>`).join('')}</select></label><label class="f">Time<input type="time" id="rtime" value="09:00"></label><label class="f">Kind<select id="rtype">${Object.entries(TYPES).map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select></label><label class="f">Name<input id="rtitle" placeholder="Sunday Mass"></label><button type="button" data-act="addrec">Add time</button></div>`}</section>
+ <section class="box"><h2>Current schedule</h2>${(()=>{const p=c.period||{};const due=isDate(p.to)?addDays(p.to,-14):'';return `<p class="mute">The four months you are scheduling now. Two weeks before it ends, every minister is emailed once to update their availability for the next one.</p>
+ <div class="row"><label class="f">From<input type="date" id="pfrom" value="${esc(p.from||'')}"${ro?' disabled':''}></label><label class="f">To<input type="date" id="pto" value="${esc(p.to||'')}"${ro?' disabled':''}></label>${ro?'':'<button type="button" data-act="setper">Save dates</button>'}</div>
+ <p class="mute">${due?(due<today&&p.to>=today?`The reminder is due now (it goes out within a day).`:p.to<today?'This schedule has ended. Set the next four months.':`Reminder email: ${esc(fmtDate(due))}, ${due.slice(0,4)}.`):'Not set yet. Creating a stretch of Masses below sets it.'}</p>`})()}
+ <h2 style="margin-top:22px">Create Masses for a stretch of dates</h2><p class="mute">Adds every regular Mass between these dates. Masses already on the schedule are left alone.</p>
+ <div class="row"><label class="f">From<input type="date" id="gfrom" value="${today}"></label><label class="f">To<input type="date" id="gto" value="${fourMonths(today)}"></label></div>
+ <div class="rc" style="margin:12px 0">${c.recurring.map((r,i)=>`<label><input type="checkbox" class="gr" value="${i}" style="min-height:0"${r.type==='weekday'?'':' checked'}> ${DOW[r.dow].slice(0,3)} ${esc(fmtTime(r.time))}</label>`).join('')}</div>
+ ${ro?'':'<button type="button" class="pri" data-act="gen">Create these Masses</button>'}
+ <h2 style="margin-top:22px">Stations for each kind of Mass</h2><p class="mute">New Masses start with these stations. Add a visit with Add a Mass and the kind Homebound or hospital visit. You can change any single Mass later.</p>
+ ${Object.entries(TYPES).map(([k,t])=>`<p><b>${t}:</b> ${esc(roleLabels(c.presets[k].map(r=>({role:r}))).join(', '))} ${ro?'':`<button type="button" class="link" data-act="editpreset" data-k="${k}">Change</button>`}</p>`).join('')}</section></div>
+ <section class="box" style="margin-top:28px"><h2>Holy days and major feasts</h2><p class="mute">Pick a time and add the Mass with the full set of stations for a solemnity. Press again to add another time on the same day. Check your diocese for holy days of obligation and transferred feasts.</p>
+ <table class="stack"><thead><tr><th>Date</th><th>Feast</th><th>On schedule</th><th>Add a Mass at</th></tr></thead><tbody>${fs.map((f,i)=>{const on=masses(f[0],f[0]).filter(m=>m.type==='solemn');return `<tr><td>${esc(fmtDate(f[0]))}, ${f[0].slice(0,4)}</td><td>${esc(f[1])}</td><td>${on.length?on.map(m=>esc(fmtTime(m.time))).join(', '):'<span class="mute">None</span>'}</td><td>${ro?'':`<div class="row"><input type="time" id="ft${i}" value="${f[1].startsWith('Christmas Eve')?'16:00':f[1]==='Easter Vigil'?'20:00':'19:00'}" aria-label="Time"><button type="button" data-act="addfeast" data-i="${i}">Add</button></div>`}</td></tr>`}).join('')}</tbody></table></section>`}
+
+let shareSid='';
+function sheetRows(list){return list.map(m=>{const labs=roleLabels(slotsOf(m));return{m,cells:slotsOf(m).map((x,i)=>[labs[i],x.sid?sname(x.sid):'Open'])}})}
+function textOut(){const rows=sheetRows(masses(R.from,R.to));let t=`${cfg().parish||'Extraordinary Ministers and Lectors'}: ${fmtDate(R.from)} to ${fmtDate(R.to)}\n`;let d='';
+ for(const r of rows){if(r.m.date!==d){d=r.m.date;t+=`\n${fmtDate(d)}\n`}t+=`  ${fmtTime(r.m.time)} ${r.m.title||''}\n`+r.cells.map(c=>`    ${c[0]}: ${c[1]}`).join('\n')+'\n'}return t}
+function personal(sid){return masses(today).flatMap(m=>{const labs=roleLabels(slotsOf(m));return slotsOf(m).map((x,i)=>x.sid===sid?{m,role:labs[i]}:null).filter(Boolean)})}
+function vShare(){const rows=sheetRows(masses(R.from,R.to)),ss=servers();
+ const table=`<table class="stack"><thead><tr><th>Date</th><th>Mass</th><th>Ministers</th></tr></thead><tbody>${rows.map(r=>`<tr><td style="white-space:nowrap">${esc(fmtDate(r.m.date))}</td><td><b>${esc(fmtTime(r.m.time))}</b> ${esc(r.m.title||'')}</td><td>${r.cells.map(c=>`${esc(c[0])}: ${c[1]==='Open'?'<b style="color:var(--bad)">Open</b>':esc(c[1])}`).join('<br>')}</td></tr>`).join('')}</tbody></table>`;
+ const p=shareSid?personal(shareSid):[];
+ return `<div class="bar"><div class="row">${rangeCtl()}</div><div class="row"><button type="button" data-act="copy">Copy as text</button>${dl?'<button type="button" data-act="dlhtml">Download printable page</button><button type="button" data-act="dlsign">Download sign-up sheet</button><button type="button" data-act="dlcsv">Download spreadsheet (.csv)</button>':''}</div></div>
+ <section class="box" style="margin-bottom:24px"><h2>Online sign-up form</h2><p class="mute">Share this link in an email or the bulletin. Ministers and lectors give their phone, email, role and the Mass times they can serve, and choose a password. Their sign-ups appear on the Ministers tab for you to add.</p><div class="row"><code style="font-size:17px">${esc(SIGNUP_URL)}</code><button type="button" data-act="copysu">Copy link</button></div><p class="mute" style="margin-top:12px">Each minister's own page, where they log in to see their Masses, change their times and mark dates away:</p><div class="row"><code style="font-size:17px">${esc(ME_URL)}</code><button type="button" data-act="copyme">Copy link</button></div></section>
+ <p class="mute">Copy the text into an email or the bulletin, download the printable page for the sacristy board, or download a sign-up sheet with blank lines on the open spots for volunteers to write their names in.</p>
+ <div class="sheet"><h2>${esc(cfg().parish||'Extraordinary Ministers and Lectors')}</h2><p class="mute">${esc(fmtDate(R.from))} to ${esc(fmtDate(R.to))}</p>${rows.length?table:'<p class="empty">No Masses in these dates.</p>'}</div>
+ <section class="box" style="margin-top:28px"><h2>One minister’s dates</h2><p class="mute">Everything a minister is scheduled for from today on, to text or email to them.</p>
+ <div class="row"><label class="f">Minister<select id="psid"><option value="">Choose a minister</option>${ss.map(s=>`<option value="${esc(s.id)}"${s.id===shareSid?' selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
+ ${shareSid?`<button type="button" data-act="pcopy">Copy their list</button>${dl?'<button type="button" data-act="pics">Calendar file (.ics)</button>':''}`:''}</div>
+ ${shareSid?(p.length?`<ul>${p.map(x=>`<li>${esc(fmtDate(x.m.date))}, ${esc(fmtTime(x.m.time))}: ${esc(x.role)}</li>`).join('')}</ul>`:'<p class="mute">Not scheduled for anything yet.</p>'):''}</section>`}
+
+/* dialogs */
+const dlg=$('#dlg'),df=$('#dform');let onSave=null;
+function openDlg(html,save){df.innerHTML=html+`<div class="row" style="justify-content:space-between"><span id="dextra"></span><div class="row"><button type="button" data-act="dclose">Cancel</button><button type="submit" class="pri">Save</button></div></div>`;onSave=save;dlg.showModal()}
+function roleCounts(sl){const c={};sl.forEach(r=>c[r]=(c[r]||0)+1);return `<div class="rc">${ROLE_ORDER.map(r=>`<label><input type="number" min="0" max="6" name="rc_${r}" value="${c[r]||0}"> ${ROLES[r]}</label>`).join('')}</div>`}
+const readCounts=fd=>ROLE_ORDER.flatMap(r=>Array(Math.max(0,Math.min(6,parseInt(fd.get('rc_'+r))||0))).fill(r));
+function massDlg(id){const m=id?S.masses[id]:newMass(R.from>today?R.from:today,'09:00','sunday','');const sl=slotsOf(m).map(x=>x.role);
+ openDlg(`<h2>${id?'Edit Mass':'Add a Mass'}</h2><div class="row"><label class="f">Date<input type="date" name="date" required value="${esc(m.date)}"></label><label class="f">Time<input type="time" name="time" required value="${esc(m.time)}"></label></div>
+ <label class="f">Name<input name="title" value="${esc(m.title)}" placeholder="e.g. Third Sunday of Advent"></label>
+ <div class="row"><label class="f">Kind<select name="type" id="dtype">${Object.entries(TYPES).map(([k,t])=>`<option value="${k}"${m.type===k?' selected':''}>${t}</option>`).join('')}</select></label>
+ <label class="f">Vestment colour<select name="colour"><option value="">By season</option>${Object.keys(LC).map(k=>`<option${m.colour===k?' selected':''}>${k}</option>`).join('')}</select></label></div>
+ <label class="f">Note for ministers<input name="notes" value="${esc(m.notes)}" placeholder="e.g. Check in with the sacristan 15 minutes before"></label>
+ <div><b>Stations</b><div id="drc">${roleCounts(sl)}</div></div>`,fd=>{const date=fd.get('date'),time=fd.get('time');if(!isDate(date)||!time)return false;
+  const roles=readCounts(fd),old=slotsOf(m),pool={};old.forEach(x=>(pool[x.role]||(pool[x.role]=[])).push(x.sid));
+  const body={...m,date,time,title:String(fd.get('title')||'').trim(),type:fd.get('type'),colour:fd.get('colour'),notes:String(fd.get('notes')||'').trim(),slots:roles.map(r=>({role:r,sid:(pool[r]||[]).shift()||''}))};
+  const nid=id||mid(date,time),list=[];if(!id&&S.masses[nid]){toast('There is already a Mass at that date and time.');return false}
+  list.push({kind:'masses',id:nid,body});change(list,id?'Mass updated':'Mass added');return true});
+ $('#dtype').addEventListener('change',e=>{$('#drc').innerHTML=roleCounts(cfg().presets[e.target.value]||[])})}
+function srvDlg(id){const s=id?S.servers[id]:{name:'',level:'Commissioned',roles:['Host'],contact:'',away:[],notes:'',active:true};let aw=[...(s.away||[])];
+ const awHtml=()=>aw.map((a,i)=>`<span class="chip">${esc(fmtDate(a.from))}${a.to&&a.to!==a.from?' – '+esc(fmtDate(a.to)):''}<button type="button" data-rmaway="${i}" aria-label="Remove">×</button></span>`).join('')||'<span class="mute">None</span>';
+ openDlg(`<h2>${id?'Edit minister':'Add a minister'}</h2><label class="f">Name<input name="name" required value="${esc(s.name)}"></label>
+ <div class="row"><label class="f">Level<select name="level">${LEVELS.map(l=>`<option${s.level===l?' selected':''}>${l}</option>`).join('')}</select></label><label class="row" style="align-items:center;gap:6px;min-height:44px"><input type="checkbox" name="active" style="min-height:0"${s.active!==false?' checked':''}> Active</label></div>
+ <label class="f">Contact (phone or email)<input name="contact" value="${esc(s.contact)}"></label>
+ <div><b>Serves</b><div class="rc">${ROLE_ORDER.map(r=>`<label><input type="checkbox" name="role" value="${r}" style="min-height:0"${(s.roles||[]).includes(r)?' checked':''}> ${ROLES[r]}</label>`).join('')}</div></div>
+ <div><b>Available for</b> <span class="mute">(none ticked means any time)</span><div class="rc">${[...cfg().recurring.map(r=>r.dow+'-'+r.time),'holy'].map(k=>{return `<label><input type="checkbox" name="avail" value="${esc(k)}" style="min-height:0"${(s.avail||[]).includes(k)?' checked':''}> ${esc(alabel(k))}</label>`}).join('')}</div></div>
+ <label class="f">How often they would like to serve<select name="freq"><option value="">No preference</option>${Object.entries(FREQ).map(([k,t])=>`<option value="${k}"${s.freq===k?' selected':''}>${t}</option>`).join('')}</select></label>
+ <div><b>Away (can’t serve)</b><div class="chips" id="awl" style="margin:6px 0">${awHtml()}</div><div class="row"><label class="f">From<input type="date" id="awf"></label><label class="f">To (optional)<input type="date" id="awt"></label><button type="button" id="awadd">Add dates</button></div></div>
+ <label class="f">Notes<input name="notes" value="${esc(s.notes)}" placeholder="e.g. Serves with spouse; prefers Sunday 10:30"></label>
+ ${id&&mode==='api'?`<div class="lg"><b>Login for their own page</b><p class="mute" id="lgnow" style="margin:2px 0 6px">${s.login?`Logs in with ${esc(s.login)}. Set a new password here if they forget theirs.`:'No login yet. Give their email and a starting password, then tell them both.'}</p>
+ <div class="row"><label class="f">Email<input type="email" id="lgemail" value="${esc(s.login||(String(s.contact||'').match(/[^\s,;]+@[^\s,;]+/)||[''])[0])}"></label><label class="f">${s.login?'New password':'Password'}<input type="text" id="lgpw" autocomplete="off" placeholder="8 characters or more"></label><button type="button" id="lgset">${s.login?'Set password':'Create login'}</button></div><p class="mute" id="lgmsg" role="status" style="margin:4px 0 0"></p></div>`:''}`,fd=>{const name=String(fd.get('name')||'').trim();if(!name)return false;
+  const body={...s,name,level:fd.get('level'),active:!!fd.get('active'),contact:String(fd.get('contact')||'').trim(),roles:fd.getAll('role'),avail:fd.getAll('avail'),freq:String(fd.get('freq')||''),away:aw,notes:String(fd.get('notes')||'').trim()};
+  change([{kind:'servers',id:id||'s-'+uid(),body}],id?'Minister updated':'Minister added');return true});
+ if(id)$('#dextra').innerHTML='<button type="button" class="link" id="delsrv">Remove from roster</button>';
+ $('#awadd').onclick=()=>{const f=$('#awf').value,t=$('#awt').value||f;if(!isDate(f))return;aw.push({from:f<=t?f:t,to:f<=t?t:f});aw.sort((a,b)=>a.from<b.from?-1:1);$('#awl').innerHTML=awHtml();$('#awf').value='';$('#awt').value=''};
+ $('#awl').onclick=e=>{const b=e.target.closest('[data-rmaway]');if(b){aw.splice(+b.dataset.rmaway,1);$('#awl').innerHTML=awHtml()}};
+ if(id)$('#delsrv').onclick=()=>{dlg.close();change([{kind:'servers',id,body:null}],`${s.name} removed`)};
+ if($('#lgset'))$('#lgset').onclick=async()=>{const email=$('#lgemail').value.trim(),password=$('#lgpw').value,msg=$('#lgmsg');msg.textContent='Saving…';
+  try{const r=await fetch(MINISTER_API,{method:'POST',headers:{'x-admin-password':pw,'content-type':'application/json'},body:JSON.stringify({action:'setpw',sid:id,email,password})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Could not save the login.');
+   s.login=email.toLowerCase();$('#lgpw').value='';$('#lgnow').textContent=`Logs in with ${s.login}.`;msg.textContent=`Done. Give ${s.name} the password and the link ${ME_URL}`}catch(x){msg.textContent=x.message}}}
+function presetDlg(k){openDlg(`<h2>Stations for ${esc(TYPES[k])}</h2>${roleCounts(cfg().presets[k])}`,fd=>{const r=readCounts(fd);if(!r.length)return false;const c=cfg();change([{kind:'config',id:'main',body:{...c,presets:{...c.presets,[k]:r}}}],'Stations updated');return true})}
+df.addEventListener('submit',e=>{e.preventDefault();if(onSave&&onSave(new FormData(df))!==false)dlg.close()});
+
+/* files */
+function csv(){const rows=[['Date','Time','Mass','Role','Minister']];for(const r of sheetRows(masses(R.from,R.to)))for(const c of r.cells)rows.push([r.m.date,fmtTime(r.m.time),r.m.title||'',c[0],c[1]]);return rows.map(r=>r.map(v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\r\n')}
+function printable(blank){const rows=sheetRows(masses(R.from,R.to));return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${blank?'Sign-up sheet: ':''}${esc(cfg().parish||'Extraordinary Ministers and Lectors')}</title><style>body{font:14px/1.4 Georgia,serif;margin:28px;color:#111}h1{font-size:26px;margin:0}p{margin:4px 0 16px;color:#555}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}th{background:#eee}tr{break-inside:avoid}.o{color:#b00;font-weight:bold}td.w{min-width:200px}</style></head><body><h1>${blank?'Sign-up sheet: ':''}${esc(cfg().parish||'Extraordinary Ministers and Lectors')}</h1><p>${esc(fmtDate(R.from))}, ${R.from.slice(0,4)} to ${esc(fmtDate(R.to))}, ${R.to.slice(0,4)}</p><table><tr><th>Date</th><th>Time</th><th>Mass</th><th>Ministers</th></tr>${rows.map(r=>`<tr><td>${esc(fmtDate(r.m.date))}</td><td>${esc(fmtTime(r.m.time))}</td><td>${esc(r.m.title||'')}${r.m.notes?'<br><i>'+esc(r.m.notes)+'</i>':''}</td><td>${r.cells.map(c=>`${esc(c[0])}: ${c[1]==='Open'?(blank?'______________________________':'<span class="o">Open</span>'):esc(c[1])}`).join('<br><br>'.slice(0,blank?8:4))}</td></tr>`).join('')}</table>${blank?'<p>Write your name on an open line. Please tell the coordinator if you can no longer come.</p>':''}</body></html>`}
+function ics(sid){const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Extraordinary Ministers and Lectors//EN'];const icsEsc=s=>String(s).replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+ for(const x of personal(sid)){const d=x.m.date.replace(/-/g,''),t=(x.m.time||'09:00').replace(':','')+'00',e=new Date(parse(x.m.date).getTime());const[h,mi]=(x.m.time||'09:00').split(':').map(Number);e.setHours(h+1,mi);
+  L.push('BEGIN:VEVENT',`UID:${x.m.id}-${sid}@emhc`,`DTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').slice(0,15)}Z`,`DTSTART:${d}T${t}`,`DTEND:${ymd(e).replace(/-/g,'')}T${pad(e.getHours())}${pad(e.getMinutes())}00`,`SUMMARY:${icsEsc('Ministry: '+x.role)}`,`DESCRIPTION:${icsEsc((x.m.title||'Mass')+(x.m.notes?' – '+x.m.notes:''))}`,'END:VEVENT')}
+ L.push('END:VCALENDAR');return L.join('\r\n')}
+async function save(filename,data){if(!dl)return;try{await dl.save({filename,data})}catch(e){if(e&&e.code==='declined')return;toast(e&&e.code==='host_unavailable'?'This app can’t save files. Open the page in a browser to download.':'The file could not be saved.')}}
+async function copy(t){try{await navigator.clipboard.writeText(t);toast('Copied')}catch(e){openDlg(`<h2>Copy this text</h2><textarea style="min-height:300px" readonly>${esc(t)}</textarea>`,()=>true)}}
+
+/* events */
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.matches('select[data-slot]')){const m=S.masses[t.dataset.m];if(!m)return;const sl=JSON.parse(JSON.stringify(slotsOf(m)));sl[+t.dataset.slot].sid=t.value;change([{kind:'masses',id:t.dataset.m,body:{...m,slots:sl}}])}
+ else if(t.id==='rk'){setRange(t.value);render()}
+ else if(t.id==='rf'||t.id==='rt'){if(isDate(t.value)){R[t.id==='rf'?'from':'to']=t.value;R.k='custom';if(R.to<R.from)R.to=R.from;render()}}
+ else if(t.id==='openonly'){R.open=t.checked;render()}
+ else if(t.id==='psid'){shareSid=t.value;render()}
+ else if(t.id==='parish'){const c=cfg();change([{kind:'config',id:'main',body:{...c,parish:t.value.trim()}}],'Name saved')}});
+let ft;document.addEventListener('input',e=>{if(e.target.id==='find'){R.find=e.target.value;clearTimeout(ft);ft=setTimeout(render,250)}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,m=b.dataset.m;
+ if(a==='dclose')dlg.close();
+ else if(a==='fill')autofill(R.from,R.to);
+ else if(a==='addmass')massDlg(null);
+ else if(a==='editmass')massDlg(m);
+ else if(a==='clearmass'){const x=S.masses[m];change([{kind:'masses',id:m,body:{...x,slots:slotsOf(x).map(s=>({role:s.role,sid:''}))}}],'Names cleared')}
+ else if(a==='delmass')change([{kind:'masses',id:m,body:null}],'Mass deleted');
+ else if(a==='addsrv')srvDlg(null);
+ else if(a==='addsu')addSignup(b.dataset.u);
+ else if(a==='dropsu'){const u=S.signups[b.dataset.u];if(u)change([{kind:'signups',id:b.dataset.u,body:null}],`Sign-up from ${u.name} dismissed`)}
+ else if(a==='copysu')copy(SIGNUP_URL);
+ else if(a==='postnews'){const t=$('#ntitle').value.trim(),x=$('#ntext').value.trim(),u=$('#nuntil').value,m=$('#nmail').checked;if(!t&&!x){toast('Write a title or a message.');return}
+  const id='a-'+uid();change([{kind:'announcements',id,body:{title:t,text:x,until:isDate(u)?u:'',created:new Date().toISOString()}}],'Announcement posted');if(m)setTimeout(async()=>{await flush();mailNews(id)},50)}
+ else if(a==='mailnews'){if(confirmMail(b))mailNews(b.dataset.n)}
+ else if(a==='delnews')change([{kind:'announcements',id:b.dataset.n,body:null}],'Announcement deleted');
+ else if(a==='setper'){const f=$('#pfrom').value,t=$('#pto').value;if(!isDate(f)||!isDate(t)||t<f){toast('Choose a start and an end date.');return}const c=cfg();change([{kind:'config',id:'main',body:{...c,period:{from:f,to:t}}}],'Schedule dates saved')}
+ else if(a==='dropcx')change([{kind:'notices',id:b.dataset.n,body:null}],'Notice dismissed');
+ else if(a==='seecx'){const d=b.dataset.d;R.k='custom';R.from=d;R.to=d;R.open=false;render()}
+ else if(a==='copyme')copy(ME_URL);
+ else if(a==='editsrv')srvDlg(b.dataset.s);
+ else if(a==='rmsample'){const l=servers().filter(s=>s.sample).map(s=>({kind:'servers',id:s.id,body:null}));const sids=new Set(l.map(x=>x.id));
+  for(const x of masses()){if(slotsOf(x).some(s=>sids.has(s.sid)))l.push({kind:'masses',id:x.id,body:{...S.masses[x.id],slots:slotsOf(x).map(s=>({role:s.role,sid:sids.has(s.sid)?'':s.sid}))}})}change(l,'Sample ministers removed')}
+ else if(a==='bulk'){const names=$('#bulk').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,100);if(!names.length)return;change(names.map(n=>({kind:'servers',id:'s-'+uid(),body:{name:n,level:'Commissioned',roles:['Host'],contact:'',away:[],notes:'',active:true}})),`${names.length} added`)}
+ else if(a==='addrec'){const c=cfg(),t=$('#rtime').value;if(!t)return;const r={dow:+$('#rdow').value,time:t,type:$('#rtype').value,title:$('#rtitle').value.trim()};const rec=[...c.recurring,r].sort((x,y)=>((x.dow+6)%7)-((y.dow+6)%7)||(x.time<y.time?-1:1));change([{kind:'config',id:'main',body:{...c,recurring:rec}}],'Mass time added')}
+ else if(a==='delrec'){const c=cfg();change([{kind:'config',id:'main',body:{...c,recurring:c.recurring.filter((x,i)=>i!==+b.dataset.i)}}],'Mass time removed')}
+ else if(a==='gen'){const c=cfg(),f=$('#gfrom').value,t=$('#gto').value,pick=[...document.querySelectorAll('.gr:checked')].map(x=>c.recurring[+x.value]);if(!isDate(f)||!isDate(t)||t<f||!pick.length)return;
+  const l=[];for(let d=f;d<=t&&l.length<400;d=addDays(d,1)){const w=parse(d).getDay();for(const r of pick)if(r.dow===w&&!S.masses[mid(d,r.time)]&&!l.some(x=>x.id===mid(d,r.time)))l.push({kind:'masses',id:mid(d,r.time),body:newMass(d,r.time,r.type,r.title)})}
+  // Creating a stretch of Masses also sets (or extends) the current schedule period, which times the availability reminder.
+  const per=c.period&&isDate(c.period.to)&&c.period.to>=today?c.period:null,setPer=!per||t>per.to;
+  if(setPer)l.push({kind:'config',id:'main',body:{...c,period:{from:per&&per.from<f&&per.to>=addDays(f,-1)?per.from:f,to:t}}});
+  const nm=l.filter(x=>x.kind==='masses').length;if(!nm&&!setPer){toast('Those Masses are already on the schedule.');return}
+  change(l,nm?`${nm} Masses created`:'Schedule dates saved')}
+ else if(a==='addfeast'){const f=feasts(today)[+b.dataset.i],t=$('#ft'+b.dataset.i).value;if(!f||!t)return;const id=mid(f[0],t);if(S.masses[id]){toast('There is already a Mass then.');return}
+  change([{kind:'masses',id,body:newMass(f[0],t,'solemn',f[1].replace(/ \(.*\)$/,''),f[2])}],`${f[1].replace(/ \(.*\)$/,'')} added`)}
+ else if(a==='editpreset')presetDlg(b.dataset.k);
+ else if(a==='copy')copy(textOut());
+ else if(a==='dlcsv')save(`ministers-and-lectors-${R.from}.csv`,csv());
+ else if(a==='dlsign')save(`signup-sheet-${R.from}.html`,printable(true));
+ else if(a==='dlhtml')save(`ministers-and-lectors-${R.from}.html`,printable());
+ else if(a==='pcopy'){const s=S.servers[shareSid];copy(`${s?.name||''}, ministry dates:\n`+personal(shareSid).map(x=>`${fmtDate(x.m.date)}, ${fmtTime(x.m.time)}: ${x.role}${x.m.title?' ('+x.m.title+')':''}`).join('\n'))}
+ else if(a==='pics')save(`${(S.servers[shareSid]?.name||'minister').replace(/[^\w-]+/g,'-')}-serving.ics`,ics(shareSid))});
+$('#tundo').onclick=doUndo;
+addEventListener('hashchange',render);
+
+/* start */
+const MIME={csv:'text/csv',html:'text/html',ics:'text/calendar'};
+dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:(MIME[filename.split('.').pop()]||'text/plain')+';charset=utf-8'}));a.download=filename;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);return{status:'saved'}}};
+setRange('4m');render();status('');
+$('#gform').addEventListener('submit',async e=>{e.preventDefault();const p=$('#pw').value;if(!p)return;$('#gerr').textContent='Opening…';try{await unlock(p);$('#gerr').textContent='';$('#pw').value=''}catch(x){$('#gerr').textContent=x.message}});
+(async()=>{let saved='';try{saved=localStorage.getItem(PW_KEY)||''}catch(e){}if(saved){try{await unlock(saved)}catch(e){lock(e.status===401?'':e.message)}}})();
+setInterval(refresh,30000);document.addEventListener('visibilitychange',refresh);
+addEventListener('beforeunload',e=>{if(pending.length||saving){e.preventDefault();e.returnValue=''}});
+}
+</script>
+</body>
+</html>
