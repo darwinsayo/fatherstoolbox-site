@@ -22,7 +22,7 @@ const COOKIE = "ftb_minister";
 const SESSION_DAYS = 30;
 const ITER = 100000;               // the most Workers' PBKDF2 allows
 const MAX_FAILS = 10;              // wrong passwords in a row before a 15-minute pause
-const UPCOMING_DAYS = 120;
+const UPCOMING_DAYS = 125;          // four months of calendar on their page
 const DEFAULT_RECURRING = [
   { dow: 6, time: "16:00", title: "Vigil Mass" },
   { dow: 0, time: "09:00", title: "Sunday Mass" },

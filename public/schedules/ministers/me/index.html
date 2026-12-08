@@ -233,7 +233,7 @@ function render() {
   $("proles").textContent = (me.roles || []).filter((r) => ROLE[r]).map((r) => ROLE[r]).join(", ") || "Not set yet";
 }
 
-// Three small months from this one. Serving days are filled circles, open days dashed gold rings, away days struck through.
+// Four small months from this one (the parish schedules four months at a time). Serving days are filled circles, open days dashed gold rings, away days struck through.
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const isAway = (d) => away.some((a) => d >= a.from && d <= (a.to || a.from));
 let selected = "";
@@ -244,7 +244,7 @@ function dayInfo(d) {
 function drawCalendar() {
   const t = me.today || ymd(new Date()), start = parse(t.slice(0, 8) + "01");
   let html = "";
-  for (let k = 0; k < 3; k++) {
+  for (let k = 0; k < 4; k++) {
     const first = new Date(start.getFullYear(), start.getMonth() + k, 1), days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
     let cells = ["S", "M", "T", "W", "T", "F", "S"].map((w) => `<span class="wd" aria-hidden="true">${w}</span>`).join("");
     for (let i = 0; i < first.getDay(); i++) cells += "<span></span>";
