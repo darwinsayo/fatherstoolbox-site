@@ -87,6 +87,7 @@ dialog h2{font-size:28px}
 .rc input[type=number]{width:70px}
 .home{color:var(--bandink);opacity:.8;text-decoration:none;font-variant-caps:all-small-caps;letter-spacing:.12em;font-size:17px}
 .gate{max-width:480px;margin:0 auto;display:grid;gap:14px;background:var(--card);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:3px;padding:22px}.gerr{color:var(--bad);font-style:italic;min-height:1.4em;margin:0}
+.su{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:start;border-top:1px solid var(--line);padding:12px 0}.su ul{margin:4px 0;padding-left:20px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;gap:12px;align-items:center;z-index:9;max-width:92vw}
 #toast button{min-height:36px;padding:4px 12px;background:transparent;color:inherit;border-color:currentColor}
 .scroll{overflow-x:auto}
@@ -151,7 +152,7 @@ function feasts(from){const out=[],y0=+from.slice(0,4);
  const end=addDays(from,380);return out.filter(f=>f[0]>=from&&f[0]<=end).sort((a,b)=>a[0]<b[0]?-1:1)}
 
 /* state & storage */
-const S={config:null,servers:{},masses:{}};
+const S={config:null,servers:{},masses:{},signups:{}};
 let db=null,mode='local',ro=false,dl=null,loaded={servers:false,masses:false,config:false};
 const LS='emhc-schedule-v1';
 const cfg=()=>{const c=S.config||{};return{parish:c.parish||'',presets:{...DEFAULT_CONFIG.presets,...(c.presets||{})},recurring:Array.isArray(c.recurring)?c.recurring:DEFAULT_CONFIG.recurring}};
@@ -164,7 +165,7 @@ function fail(err){const c=err&&err.code;if(c==='invalid_argument'||c==='not_gra
 function ref(kind,id){return kind==='config'?db.doc('config/main'):db.doc(kind+'/'+id)}
 const API='/api/schedules?m=ministers',PW_KEY='ftb.schedules.pw';let pw='',pending=[],ptimer=null,saving=false,stamp=null;
 async function api(method,body){const r=await fetch(API,{method,headers:{'x-admin-password':pw,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});let j={};try{j=await r.json()}catch(e){}if(!r.ok){const e=new Error(j.error||'Could not reach the site. Check your connection.');e.status=r.status;throw e}return j}
-function take(j){const d=j.data||{};S.config=d.config||null;S.servers=d.servers||{};S.masses=d.masses||{};stamp=j.updated_at||null}
+function take(j){const d=j.data||{};S.config=d.config||null;S.servers=d.servers||{};S.masses=d.masses||{};S.signups=d.signups||{};stamp=j.updated_at||null}
 function apply(kind,id,body){if(kind==='config')S.config=body;else if(body)S[kind][id]=body;else delete S[kind][id];
  pending=pending.filter(o=>!(o.kind===kind&&o.id===id));pending.push({kind,id,body});clearTimeout(ptimer);ptimer=setTimeout(flush,400);status('Saving…')}
 async function flush(){if(saving||!pending.length)return;saving=true;const ops=pending;pending=[];
@@ -191,10 +192,14 @@ const sname=id=>S.servers[id]?.name||'(removed)';
 const away=(s,d)=>(s.away||[]).some(a=>d>=a.from&&d<=(a.to||a.from));
 const qual=(s,r)=>(s.roles||[]).includes(r);
 const slotsOf=m=>Array.isArray(m.slots)?m.slots:[];
+const akey=(d,t)=>parse(d).getDay()+'-'+t;
+const alabel=k=>{const[d,t]=String(k).split('-');return DOW[+d]?DOW[+d].slice(0,3)+' '+fmtTime(t):''};
+const unavail=(s,m)=>{const a=s.avail;if(!Array.isArray(a)||!a.length)return false;const k=akey(m.date,m.time);return cfg().recurring.some(r=>r.dow+'-'+r.time===k)&&!a.includes(k)};
 function roleLabels(sl){const tot={},n={};sl.forEach(x=>tot[x.role]=(tot[x.role]||0)+1);return sl.map(x=>{n[x.role]=(n[x.role]||0)+1;return (ROLES[x.role]||x.role)+(tot[x.role]>1?' '+n[x.role]:'')})}
 function dayLoad(){const m={};for(const x of masses())for(const sl of slotsOf(x))if(sl.sid){(m[x.date]||(m[x.date]={}))[sl.sid]=((m[x.date]||{})[sl.sid]||0)+1}return m}
 function issues(m,i,dl){const sl=slotsOf(m)[i],s=S.servers[sl.sid];if(!sl.sid)return[];if(!s)return[['bad','Removed from roster']];const out=[];
  if(away(s,m.date))out.push(['bad','Away this day']);
+ if(unavail(s,m))out.push(['warn','Not available at this time']);
  if(slotsOf(m).filter(x=>x.sid===sl.sid).length>1)out.push(['bad','Has two roles here']);
  if(s.active===false)out.push(['warn','Inactive']);
  if(!qual(s,sl.role))out.push(['warn','Not set for this station']);
@@ -215,7 +220,7 @@ function autofill(from,to){const list=masses(from,to);const{c,last}=counts(from,
  for(const m of list){const sl=JSON.parse(JSON.stringify(slotsOf(m)));let changed=false;
   const order=sl.map((x,i)=>i).sort((a,b)=>SCARCE.indexOf(sl[a].role)-SCARCE.indexOf(sl[b].role));
   for(const i of order){if(sl[i].sid)continue;const used=new Set(sl.map(x=>x.sid).filter(Boolean));
-   const cand=ss.filter(s=>qual(s,sl[i].role)&&!away(s,m.date)&&!used.has(s.id)&&!((dl[m.date]||{})[s.id]))
+   const cand=ss.filter(s=>qual(s,sl[i].role)&&!away(s,m.date)&&!unavail(s,m)&&!used.has(s.id)&&!((dl[m.date]||{})[s.id]))
     .sort((a,b)=>(c[a.id]||0)-(c[b.id]||0)||String(last[a.id]||'').localeCompare(String(last[b.id]||''))||String(a.name).localeCompare(String(b.name)));
    if(!cand.length)continue;const p=cand[0];sl[i].sid=p.id;c[p.id]=(c[p.id]||0)+1;(dl[m.date]||(dl[m.date]={}))[p.id]=1;changed=true;n++}
   if(changed){const b={...S.masses[m.id],slots:sl};ch.push({kind:'masses',id:m.id,body:b})}}
@@ -231,6 +236,26 @@ function render(){const v=nav();$('#pname').textContent=cfg().parish?cfg().paris
 function rangeCtl(){return `<label class="f">Show<select id="rk">${Object.entries(RANGES).map(([k,t])=>`<option value="${k}"${R.k===k?' selected':''}>${t}</option>`).join('')}</select></label>
  <label class="f">From<input type="date" id="rf" value="${esc(R.from)}"></label><label class="f">To<input type="date" id="rt" value="${esc(R.to)}"></label>`}
 
+const SIGNUP_URL=location.origin+'/schedules/ministers/signup/';
+const signups=()=>Object.entries(S.signups||{}).map(([id,u])=>({...u,id})).sort((a,b)=>String(a.created).localeCompare(String(b.created)));
+const stillOpen=(p)=>{const m=S.masses[p.mass];return !!m&&slotsOf(m).some(x=>x.role===p.role&&!x.sid)};
+function vSignups(){const su=signups();if(!su.length)return '';
+ return `<section class="box" style="margin-bottom:28px"><h2>New sign-ups</h2><p class="mute">From the online sign-up form. Add to schedule puts the person on the roster with the roles and Mass times they gave. Auto-fill then only places them at those times.</p>
+ ${su.map(u=>`<div class="su"><div><b>${esc(u.name)}</b> <span class="tag">sent ${esc(fmtDate(String(u.created||'').slice(0,10)))}</span>
+ <div class="tag">${esc([u.email,u.phone].filter(Boolean).join(' · '))}${(u.roles||[]).length?' · '+esc(u.roles.map(r=>ROLES[r]||r).join(', ')):''}</div>
+ ${(u.times||[]).length?`<div class="tag">Available: ${esc(u.times.map(alabel).filter(Boolean).join(', '))}</div>`:''}
+ ${(u.picks||[]).length?`<ul>${u.picks.map(p=>`<li>${esc(fmtDate(p.date))}, ${esc(fmtTime(p.time))}: ${esc(ROLES[p.role]||p.role)}${stillOpen(p)?'':' <span class="flag warn">no longer open</span>'}</li>`).join('')}</ul>`:''}
+ ${u.notes?`<p class="mnote">${esc(u.notes)}</p>`:''}</div>
+ ${ro?'':`<div class="row"><button type="button" class="pri" data-act="addsu" data-u="${esc(u.id)}">Add to schedule</button><button type="button" data-act="dropsu" data-u="${esc(u.id)}">Dismiss</button></div>`}</div>`).join('')}</section>`}
+function addSignup(id){const u=S.signups[id];if(!u)return;const norm=x=>String(x||'').trim().toLowerCase();
+ let sid=Object.keys(S.servers).find(k=>norm(S.servers[k].name)===norm(u.name));const contact=[u.email,u.phone].filter(Boolean).join(', ');const roles=(u.roles||[]).filter(r=>ROLES[r]);const times=(u.times||[]).map(String);let person;
+ if(sid){const o=S.servers[sid];person={...o,roles:[...new Set([...(o.roles||[]),...roles])],avail:times.length?times:(o.avail||[]),contact:o.contact||contact,notes:[o.notes,u.notes].filter(Boolean).join(' / ')}}
+ else{sid='s-'+uid();person={name:String(u.name||'').slice(0,100),level:'Commissioned',roles,avail:times,contact,away:[],notes:u.notes||'',active:true}}
+ const list=[{kind:'servers',id:sid,body:person}],touched={};let placed=0,missed=0;
+ for(const p of u.picks||[]){const m=touched[p.mass]||(S.masses[p.mass]?JSON.parse(JSON.stringify(S.masses[p.mass])):null);if(!m){missed++;continue}
+  const sl=slotsOf(m);if(sl.some(x=>x.sid===sid))continue;const i=sl.findIndex(x=>x.role===p.role&&!x.sid);if(i<0){missed++;continue}sl[i].sid=sid;touched[p.mass]=m;placed++}
+ for(const[k,m]of Object.entries(touched))list.push({kind:'masses',id:k,body:m});list.push({kind:'signups',id,body:null});
+ change(list,`${person.name} added${placed?`, ${placed} place${placed>1?'s':''} filled`:''}${missed?`; ${missed} already taken`:''}`)}
 function vSchedule(){const list=masses(R.from,R.to),dl=dayLoad(),ss=servers();let slots=0,filled=0,bad=0;
  const samp=ss.some(s=>s.sample);
  const byDay={};for(const m of list){(byDay[m.date]||(byDay[m.date]=[])).push(m);slotsOf(m).forEach((x,i)=>{slots++;if(x.sid)filled++;if(issues(m,i,dl).some(z=>z[0]==='bad'))bad++})}
@@ -238,7 +263,7 @@ function vSchedule(){const list=masses(R.from,R.to),dl=dayLoad(),ss=servers();le
  const days=Object.keys(byDay).map(d=>{const dt=parse(d),ms=byDay[d].filter(m=>!R.open||slotsOf(m).some(x=>!x.sid));if(!ms.length)return '';
   return `<div class="day"><div class="dhead${d===today?' today':''}"><div class="dn">${dt.getDate()}</div><div><div class="dw">${DOW[dt.getDay()]}</div><div class="dm">${MON[dt.getMonth()]} ${dt.getFullYear()} · ${esc(season(d).n)}</div></div></div>
   <div class="masses">${ms.map(m=>massCard(m,dl,ss,f)).join('')}</div></div>`}).join('');
- return `${samp?`<div class="note"><span>The ministers listed now are samples so you can try things out. Add your own on the Ministers tab, then remove the samples.</span><button type="button" data-act="rmsample">Remove sample ministers</button></div>`:''}
+ return `${signups().length&&!ro?`<div class="note"><span>${signups().length} new sign-up${signups().length>1?'s':''} from the online form.</span><a class="btn" href="#servers">Review sign-ups</a></div>`:''}${samp?`<div class="note"><span>The ministers listed now are samples so you can try things out. Add your own on the Ministers tab, then remove the samples.</span><button type="button" data-act="rmsample">Remove sample ministers</button></div>`:''}
  <div class="bar"><div class="row">${rangeCtl()}<label class="f">Find a minister<input id="find" type="search" placeholder="Name" value="${esc(R.find)}"></label></div>
  <div class="row"><label class="row" style="align-items:center;gap:6px;min-height:44px"><input type="checkbox" id="openonly"${R.open?' checked':''} style="min-height:0"> Only Masses with open stations</label></div></div>
  <div class="bar"><div class="stats"><div><b>${list.length}</b>Masses</div><div><b>${filled}/${slots}</b>stations filled</div><div><b style="color:${bad?'var(--bad)':'inherit'}">${bad}</b>conflicts</div></div>
@@ -258,11 +283,12 @@ function massCard(m,dl,ss,f){const sl=slotsOf(m),labs=roleLabels(sl),lc=LC[m.col
 function vServers(){const ss=servers(),{c,last}=counts(today,addDays(today,30));const next={};for(const m of masses(today))for(const x of slotsOf(m))if(x.sid&&!next[x.sid])next[x.sid]=m.date;
  const rows=ss.map(s=>`<tr><td><b>${esc(s.name)}</b>${s.sample?' <span class="tag">sample</span>':''}${s.active===false?' <span class="tag">inactive</span>':''}${s.contact?`<div class="tag">${esc(s.contact)}</div>`:''}</td>
  <td>${esc(s.level||'')}</td><td><div class="chips">${(s.roles||[]).map(r=>`<span class="chip">${esc(ROLES[r]||r)}</span>`).join('')}</div></td>
+ <td>${(s.avail||[]).length?esc(s.avail.map(alabel).filter(Boolean).join(', ')):'<span class="mute">Any</span>'}</td>
  <td class="n">${c[s.id]||0}</td><td>${next[s.id]?esc(fmtDate(next[s.id])):'<span class="mute">None</span>'}</td><td>${last[s.id]?esc(fmtDate(last[s.id])):''}</td>
  <td><div class="chips">${(s.away||[]).filter(a=>(a.to||a.from)>=today).map(a=>`<span class="chip">${esc(fmtDate(a.from))}${a.to&&a.to!==a.from?' – '+esc(fmtDate(a.to)):''}</span>`).join('')}</div></td>
  <td>${ro?'':`<button type="button" class="link" data-act="editsrv" data-s="${esc(s.id)}">Edit</button>`}</td></tr>`).join('');
- return `<div class="bar"><div><h2 style="font-size:32px">Ministers</h2><p class="mute" style="margin:4px 0 0">${ss.filter(s=>s.active!==false).length} active. Counts cover the next 31 days.</p></div>${ro?'':'<button type="button" class="pri" data-act="addsrv">Add a minister</button>'}</div>
- ${ss.length?`<table class="stack"><thead><tr><th>Name</th><th>Level</th><th>Serves</th><th class="n">Next 31 days</th><th>Next scheduled</th><th>Last served</th><th>Away</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="empty">No ministers yet. Add them one at a time, or paste a list below.</div>'}
+ return `${vSignups()}<div class="bar"><div><h2 style="font-size:32px">Ministers</h2><p class="mute" style="margin:4px 0 0">${ss.filter(s=>s.active!==false).length} active. Counts cover the next 31 days.</p></div>${ro?'':'<button type="button" class="pri" data-act="addsrv">Add a minister</button>'}</div>
+ ${ss.length?`<table class="stack"><thead><tr><th>Name</th><th>Level</th><th>Serves</th><th>Available</th><th class="n">Next 31 days</th><th>Next scheduled</th><th>Last served</th><th>Away</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="empty">No ministers yet. Add them one at a time, or paste a list below.</div>'}
  ${ro?'':`<section class="box" style="margin-top:28px"><h2>Add several at once</h2><p class="mute">One name per line. Each is added as commissioned as an EMHC; edit anyone afterwards to mark lectors and homebound visitors.</p><textarea id="bulk" placeholder="Name, one per line"></textarea><div class="row" style="margin-top:10px"><button type="button" data-act="bulk">Add these ministers</button></div></section>`}`}
 
 function vMasses(){const c=cfg();const fs=feasts(today);
@@ -288,6 +314,7 @@ function vShare(){const rows=sheetRows(masses(R.from,R.to)),ss=servers();
  const table=`<table class="stack"><thead><tr><th>Date</th><th>Mass</th><th>Ministers</th></tr></thead><tbody>${rows.map(r=>`<tr><td style="white-space:nowrap">${esc(fmtDate(r.m.date))}</td><td><b>${esc(fmtTime(r.m.time))}</b> ${esc(r.m.title||'')}</td><td>${r.cells.map(c=>`${esc(c[0])}: ${c[1]==='Open'?'<b style="color:var(--bad)">Open</b>':esc(c[1])}`).join('<br>')}</td></tr>`).join('')}</tbody></table>`;
  const p=shareSid?personal(shareSid):[];
  return `<div class="bar"><div class="row">${rangeCtl()}</div><div class="row"><button type="button" data-act="copy">Copy as text</button>${dl?'<button type="button" data-act="dlhtml">Download printable page</button><button type="button" data-act="dlsign">Download sign-up sheet</button><button type="button" data-act="dlcsv">Download spreadsheet (.csv)</button>':''}</div></div>
+ <section class="box" style="margin-bottom:24px"><h2>Online sign-up form</h2><p class="mute">Share this link in an email or the bulletin. Ministers and lectors choose open places, and their sign-ups appear on the Ministers tab for you to add. It shows open places only, never names.</p><div class="row"><code style="font-size:17px">${esc(SIGNUP_URL)}</code><button type="button" data-act="copysu">Copy link</button></div></section>
  <p class="mute">Copy the text into an email or the bulletin, download the printable page for the sacristy board, or download a sign-up sheet with blank lines on the open spots for volunteers to write their names in.</p>
  <div class="sheet"><h2>${esc(cfg().parish||'Extraordinary Ministers and Lectors')}</h2><p class="mute">${esc(fmtDate(R.from))} to ${esc(fmtDate(R.to))}</p>${rows.length?table:'<p class="empty">No Masses in these dates.</p>'}</div>
  <section class="box" style="margin-top:28px"><h2>One minister’s dates</h2><p class="mute">Everything a minister is scheduled for from today on, to text or email to them.</p>
@@ -318,9 +345,10 @@ function srvDlg(id){const s=id?S.servers[id]:{name:'',level:'Commissioned',roles
  <div class="row"><label class="f">Level<select name="level">${LEVELS.map(l=>`<option${s.level===l?' selected':''}>${l}</option>`).join('')}</select></label><label class="row" style="align-items:center;gap:6px;min-height:44px"><input type="checkbox" name="active" style="min-height:0"${s.active!==false?' checked':''}> Active</label></div>
  <label class="f">Contact (phone or email)<input name="contact" value="${esc(s.contact)}"></label>
  <div><b>Serves</b><div class="rc">${ROLE_ORDER.map(r=>`<label><input type="checkbox" name="role" value="${r}" style="min-height:0"${(s.roles||[]).includes(r)?' checked':''}> ${ROLES[r]}</label>`).join('')}</div></div>
+ <div><b>Available for</b> <span class="mute">(none ticked means any time)</span><div class="rc">${cfg().recurring.map(r=>{const k=r.dow+'-'+r.time;return `<label><input type="checkbox" name="avail" value="${esc(k)}" style="min-height:0"${(s.avail||[]).includes(k)?' checked':''}> ${esc(alabel(k))}</label>`}).join('')}</div></div>
  <div><b>Away (can’t serve)</b><div class="chips" id="awl" style="margin:6px 0">${awHtml()}</div><div class="row"><label class="f">From<input type="date" id="awf"></label><label class="f">To (optional)<input type="date" id="awt"></label><button type="button" id="awadd">Add dates</button></div></div>
  <label class="f">Notes<input name="notes" value="${esc(s.notes)}" placeholder="e.g. Serves with spouse; prefers Sunday 10:30"></label>`,fd=>{const name=String(fd.get('name')||'').trim();if(!name)return false;
-  const body={...s,name,level:fd.get('level'),active:!!fd.get('active'),contact:String(fd.get('contact')||'').trim(),roles:fd.getAll('role'),away:aw,notes:String(fd.get('notes')||'').trim()};
+  const body={...s,name,level:fd.get('level'),active:!!fd.get('active'),contact:String(fd.get('contact')||'').trim(),roles:fd.getAll('role'),avail:fd.getAll('avail'),away:aw,notes:String(fd.get('notes')||'').trim()};
   change([{kind:'servers',id:id||'s-'+uid(),body}],id?'Minister updated':'Minister added');return true});
  if(id)$('#dextra').innerHTML='<button type="button" class="link" id="delsrv">Remove from roster</button>';
  $('#awadd').onclick=()=>{const f=$('#awf').value,t=$('#awt').value||f;if(!isDate(f))return;aw.push({from:f<=t?f:t,to:f<=t?t:f});aw.sort((a,b)=>a.from<b.from?-1:1);$('#awl').innerHTML=awHtml();$('#awf').value='';$('#awt').value=''};
@@ -356,6 +384,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  else if(a==='clearmass'){const x=S.masses[m];change([{kind:'masses',id:m,body:{...x,slots:slotsOf(x).map(s=>({role:s.role,sid:''}))}}],'Names cleared')}
  else if(a==='delmass')change([{kind:'masses',id:m,body:null}],'Mass deleted');
  else if(a==='addsrv')srvDlg(null);
+ else if(a==='addsu')addSignup(b.dataset.u);
+ else if(a==='dropsu'){const u=S.signups[b.dataset.u];if(u)change([{kind:'signups',id:b.dataset.u,body:null}],`Sign-up from ${u.name} dismissed`)}
+ else if(a==='copysu')copy(SIGNUP_URL);
  else if(a==='editsrv')srvDlg(b.dataset.s);
  else if(a==='rmsample'){const l=servers().filter(s=>s.sample).map(s=>({kind:'servers',id:s.id,body:null}));const sids=new Set(l.map(x=>x.id));
   for(const x of masses()){if(slotsOf(x).some(s=>sids.has(s.sid)))l.push({kind:'masses',id:x.id,body:{...S.masses[x.id],slots:slotsOf(x).map(s=>({role:s.role,sid:sids.has(s.sid)?'':s.sid}))}})}change(l,'Sample ministers removed')}

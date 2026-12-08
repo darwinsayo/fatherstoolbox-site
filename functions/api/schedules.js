@@ -1,16 +1,17 @@
 // Cloudflare Pages Function: /api/schedules  (private; used by /schedules/ministers/)
 // Keeps the Extraordinary Ministers and Lectors schedule in the RSVP_DB D1 database. Protected by the ADMIN_PASSWORD secret, like /api/pastoralplan2.
-//   GET  ?m=ministers                        -> { data: { config, servers: {id: {...}}, masses: {id: {...}} }, updated_at }
+//   GET  ?m=ministers                        -> { data: { config, servers: {id: {...}}, masses: {id: {...}}, signups: {id: {...}} }, updated_at }
 //   POST ?m=...  { ops: [{ kind, id, body }] } -> applies each op (body null deletes), returns the same shape
 // Each schedule is one row of JSON in a `schedules` table (created on first use). Ops change single
 // people or single Masses, so two people editing at once only overwrite what they actually changed.
+// `signups` come from the public form (/api/schedules-signup); the schedule page adds or dismisses them.
 
 // One row per schedule. Add another ministry here (and a page that uses ?m=<key>) to schedule it too.
-const MINISTRIES = { ministers: "sched-ministers-lectors" };
-const KINDS = ["config", "servers", "masses"];
+export const MINISTRIES = { ministers: "sched-ministers-lectors" };
+const KINDS = ["config", "servers", "masses", "signups"];
 const MAX_OPS = 400;
 const MAX_ITEM = 20000;          // bytes of JSON for one person, one Mass or the settings
-const MAX_TOTAL = 900000;        // bytes of JSON for a whole schedule (D1 rows stay well under their limit)
+export const MAX_TOTAL = 900000;        // bytes of JSON for a whole schedule (D1 rows stay well under their limit)
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex" } });
@@ -43,20 +44,20 @@ function slugFor(request) {
   return Object.prototype.hasOwnProperty.call(MINISTRIES, m) ? MINISTRIES[m] : null;
 }
 
-async function ensureTable(db) {
+export async function ensureTable(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS schedules (slug TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')))").run();
 }
 
-const empty = () => ({ config: null, servers: {}, masses: {} });
+const empty = () => ({ config: null, servers: {}, masses: {}, signups: {} });
 
-async function load(db, slug) {
+export async function load(db, slug) {
   await ensureTable(db);
   const row = await db.prepare("SELECT data, updated_at FROM schedules WHERE slug = ?").bind(slug).first();
   if (!row) return { data: empty(), updated_at: null };
   let data = empty();
   try {
     const d = JSON.parse(row.data) || {};
-    data = { config: d.config && typeof d.config === "object" ? d.config : null, servers: d.servers || {}, masses: d.masses || {} };
+    data = { config: d.config && typeof d.config === "object" ? d.config : null, servers: d.servers || {}, masses: d.masses || {}, signups: d.signups || {} };
   } catch {}
   return { data, updated_at: row.updated_at };
 }
@@ -73,13 +74,19 @@ export function checkOp(op) {
 }
 
 export function applyOps(data, ops) {
-  const next = { config: data.config, servers: { ...data.servers }, masses: { ...data.masses } };
+  const next = { config: data.config, servers: { ...data.servers }, masses: { ...data.masses }, signups: { ...(data.signups || {}) } };
   for (const op of ops) {
     if (op.kind === "config") next.config = op.body;
     else if (op.body === null) delete next[op.kind][op.id];
     else next[op.kind][op.id] = op.body;
   }
   return next;
+}
+
+export async function save(db, slug, text) {
+  await db.prepare(
+    "INSERT INTO schedules (slug, data, updated_at) VALUES (?, ?, datetime('now')) ON CONFLICT(slug) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at"
+  ).bind(slug, text).run();
 }
 
 export async function onRequestGet({ request, env }) {
@@ -109,9 +116,7 @@ export async function onRequestPost({ request, env }) {
     const next = applyOps(data, ops);
     const text = JSON.stringify(next);
     if (text.length > MAX_TOTAL) return json({ error: "The schedule is full. Delete some old Masses, then try again." }, 413);
-    await env.RSVP_DB.prepare(
-      "INSERT INTO schedules (slug, data, updated_at) VALUES (?, ?, datetime('now')) ON CONFLICT(slug) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at"
-    ).bind(slug, text).run();
+    await save(env.RSVP_DB, slug, text);
     return json({ data: next, updated_at: new Date().toISOString() });
   } catch (err) { console.error("schedules save failed", err); return json({ error: "Could not save." }, 500); }
 }

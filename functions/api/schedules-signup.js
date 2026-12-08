@@ -1,0 +1,116 @@
+// Cloudflare Pages Function: /api/schedules-signup  (public; used by /schedules/ministers/signup/)
+// Lets Extraordinary Ministers of Holy Communion and lectors offer to serve at upcoming Masses.
+//   GET   -> { parish, times: [{ key: "6-16:00", dow: 6, time: "16:00", title }] }
+//            The parish's regular Mass times. No names or contact details ever leave here.
+//   POST  { name, email, phone, roles: ["Host","Lector"], times: ["6-16:00", "0-09:00"], notes, website }
+//         (picks: [{ mass, role }] for particular open Masses is also accepted.)
+//         -> saves one sign-up in the schedule's `signups`, for the coordinator to add from /schedules/ministers/.
+// Nothing is put on the schedule until the coordinator adds it.
+
+import { MINISTRIES, MAX_TOTAL, load, save } from "./schedules.js";
+
+const SLUG = MINISTRIES.ministers;
+const ROLES = ["Host", "Lector", "Homebound"];
+const DAYS_AHEAD = 70;
+const MAX_PENDING = 300;
+const PER_MINUTE = 20;
+// Used until the coordinator sets the regular Mass times on the schedule page (same as the page's own default).
+const DEFAULT_RECURRING = [
+  { dow: 6, time: "16:00", title: "Vigil Mass" },
+  { dow: 0, time: "09:00", title: "Sunday Mass" },
+  { dow: 0, time: "11:00", title: "Sunday Mass" },
+];
+
+const json = (body, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+
+const clean = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+
+// Today's date in the parish's time zone, as YYYY-MM-DD.
+export function parishToday(now = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" })
+    .formatToParts(now).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}
+const addDays = (s, n) => { const d = new Date(s + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+// Upcoming Masses with open places, counted by role. Public, so names are never included.
+export function openMasses(data, today) {
+  const end = addDays(today, DAYS_AHEAD);
+  const out = [];
+  for (const [id, m] of Object.entries(data.masses || {})) {
+    if (!m || typeof m.date !== "string" || m.date < today || m.date > end) continue;
+    const open = {};
+    for (const s of Array.isArray(m.slots) ? m.slots : []) if (s && !s.sid && ROLES.includes(s.role)) open[s.role] = (open[s.role] || 0) + 1;
+    if (Object.keys(open).length) out.push({ id, date: m.date, time: String(m.time || ""), title: clean(m.title, 120), type: String(m.type || ""), open });
+  }
+  return out.sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : 1));
+}
+
+// The regular Mass times people can say they are available for.
+export function regularTimes(data) {
+  const rec = data.config && Array.isArray(data.config.recurring) ? data.config.recurring : DEFAULT_RECURRING;
+  const seen = new Set();
+  const out = [];
+  for (const r of rec) {
+    if (!r || !Number.isInteger(r.dow) || r.dow < 0 || r.dow > 6 || !/^\d{2}:\d{2}$/.test(String(r.time))) continue;
+    const key = `${r.dow}-${r.time}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ key, dow: r.dow, time: r.time, title: clean(r.title, 80) });
+  }
+  return out.sort((a, b) => ((a.dow + 1) % 7) - ((b.dow + 1) % 7) || (a.time < b.time ? -1 : 1));
+}
+
+export async function onRequestGet({ env }) {
+  if (!env.RSVP_DB) return json({ error: "Sign-ups are not set up yet." }, 503);
+  try {
+    const { data } = await load(env.RSVP_DB, SLUG);
+    return json({ parish: clean(data.config && data.config.parish, 120), times: regularTimes(data) });
+  } catch (err) { console.error("signup list failed", err); return json({ error: "Could not load the Masses." }, 500); }
+}
+
+export async function onRequestPost({ request, env }) {
+  if (!env.RSVP_DB) return json({ error: "Sign-ups are not set up yet." }, 503);
+  let body = {};
+  try { body = await request.json(); } catch {}
+  if (body.website) return json({ ok: true }); // honeypot: silently drop bots
+  const name = clean(body.name, 100);
+  const email = clean(body.email, 120);
+  const phone = clean(body.phone, 40);
+  const notes = clean(body.notes, 1000);
+  const roles = (Array.isArray(body.roles) ? body.roles : []).filter((r) => ROLES.includes(r)).slice(0, 3);
+  if (!name) return json({ error: "Please type your name." }, 400);
+  if (!email && !phone) return json({ error: "Please give an email address or a phone number, so the coordinator can reach you." }, 400);
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: "That email address does not look right." }, 400);
+  try {
+    const { data } = await load(env.RSVP_DB, SLUG);
+    const today = parishToday();
+    const offered = new Map(openMasses(data, today).map((m) => [m.id, m]));
+    const seen = new Set();
+    const picks = [];
+    for (const p of Array.isArray(body.picks) ? body.picks.slice(0, 60) : []) {
+      const m = p && offered.get(String(p.mass));
+      if (!m || !ROLES.includes(p.role) || seen.has(m.id + p.role)) continue;
+      seen.add(m.id + p.role);
+      picks.push({ mass: m.id, role: p.role, date: m.date, time: m.time, title: m.title });
+    }
+    const allowed = new Set(regularTimes(data).map((t) => t.key));
+    const times = [...new Set((Array.isArray(body.times) ? body.times : []).map(String))].filter((k) => allowed.has(k));
+    if (!roles.length && !picks.length) return json({ error: "Please choose EMHC, Lector or both." }, 400);
+    if (!times.length && !picks.length && allowed.size) return json({ error: "Please choose at least one Mass time you are available for." }, 400);
+    const signups = { ...(data.signups || {}) };
+    const now = Date.now();
+    const recent = Object.values(signups).filter((s) => s && now - Date.parse(s.created || 0) < 60000).length;
+    if (recent >= PER_MINUTE) return json({ error: "Many people are signing up right now. Please try again in a minute." }, 429);
+    if (Object.keys(signups).length >= MAX_PENDING) return json({ error: "The sign-up list is full. Please contact the coordinator." }, 503);
+    const id = "u-" + now.toString(36) + Math.random().toString(36).slice(2, 7);
+    signups[id] = { name, email, phone, roles: roles.length ? roles : [...new Set(picks.map((p) => p.role))], times, picks, notes, created: new Date(now).toISOString() };
+    const text = JSON.stringify({ ...data, signups });
+    if (text.length > MAX_TOTAL) return json({ error: "The sign-up list is full. Please contact the coordinator." }, 503);
+    await save(env.RSVP_DB, SLUG, text);
+    return json({ ok: true, times: times.length, picks: picks.length });
+  } catch (err) { console.error("signup save failed", err); return json({ error: "Could not send your sign-up. Please try again." }, 500); }
+}
+
+export const onRequest = () => new Response("Method not allowed", { status: 405, headers: { Allow: "GET, POST" } });
