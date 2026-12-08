@@ -128,7 +128,7 @@ async function list() {
     if (j.parish) $("parish").textContent = j.parish + " · Extraordinary Ministers and Lectors";
     const t = j.times || [];
     if (!t.length) { $("times").innerHTML = '<p class="none">No regular Mass times are set yet.</p>'; return; }
-    $("times").innerHTML = t.map((m) => `<label class="tick"><input type="checkbox" name="time" value="${esc(m.key)}"> ${m.key === "holy" ? `Holy days and major feasts <small>Christmas, Immaculate Conception, Mary Mother of God, Holy Week and the like</small>` : `${esc(DOW[m.dow])} ${esc(fmtTime(m.time))}${m.title ? ` <small>${esc(m.title)}</small>` : ""}`}</label>`).join("");
+    $("times").innerHTML = t.map((m) => `<label class="tick"><input type="checkbox" name="time" value="${esc(m.key)}"> ${m.key === "holy" ? `<span>Holy days and major feasts<br><small>Christmas, Immaculate Conception, Mary Mother of God, Holy Week and the like</small></span>` : `${esc(DOW[m.dow])} ${esc(fmtTime(m.time))}${m.title ? ` <small>${esc(m.title)}</small>` : ""}`}</label>`).join("");
   } catch (e) { $("times").innerHTML = `<p class="none">${esc(e.message)}</p>`; }
 }
 

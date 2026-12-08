@@ -223,7 +223,7 @@ function render() {
     : '<p class="none">You are not scheduled for any Masses yet. They will show here as soon as the coordinator places you.</p>';
   if (up.length > 6) $("masses").innerHTML += `<p class="hint" style="margin-top:.4rem">and ${up.length - 6} more on the calendar above.</p>`;
   $("calrow").hidden = !up.length;
-  $("times").innerHTML = (me.times || []).map((t) => `<label class="tick"><input type="checkbox" name="time" value="${esc(t.key)}"${(me.avail || []).includes(t.key) ? " checked" : ""}> ${t.key === "holy" ? `Holy days and major feasts <small>Christmas, Immaculate Conception, Mary Mother of God, Holy Week and the like</small>` : `${esc(DOW[t.dow])} ${esc(fmtTime(t.time))}${t.title ? ` <small>${esc(t.title)}</small>` : ""}`}</label>`).join("") || '<p class="none">No regular Mass times are set yet.</p>';
+  $("times").innerHTML = (me.times || []).map((t) => `<label class="tick"><input type="checkbox" name="time" value="${esc(t.key)}"${(me.avail || []).includes(t.key) ? " checked" : ""}> ${t.key === "holy" ? `<span>Holy days and major feasts<br><small>Christmas, Immaculate Conception, Mary Mother of God, Holy Week and the like</small></span>` : `${esc(DOW[t.dow])} ${esc(fmtTime(t.time))}${t.title ? ` <small>${esc(t.title)}</small>` : ""}`}</label>`).join("") || '<p class="none">No regular Mass times are set yet.</p>';
   away = (me.away || []).map((a) => ({ ...a }));
   drawAway();
   $("phone").value = me.phone || "";
