@@ -61,7 +61,10 @@ export function regularTimes(data) {
     seen.add(key);
     out.push({ key, dow: r.dow, time: r.time, title: clean(r.title, 80) });
   }
-  return out.sort((a, b) => ((a.dow + 1) % 7) - ((b.dow + 1) % 7) || (a.time < b.time ? -1 : 1));
+  out.sort((a, b) => ((a.dow + 1) % 7) - ((b.dow + 1) % 7) || (a.time < b.time ? -1 : 1));
+  // Holy days and major feasts (Masses of the "solemn" kind away from the regular times) are one more choice.
+  out.push({ key: "holy", dow: null, time: "", title: "Holy days and major feasts" });
+  return out;
 }
 
 export async function onRequestGet({ env }) {

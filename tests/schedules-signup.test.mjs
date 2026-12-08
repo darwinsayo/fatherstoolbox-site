@@ -14,7 +14,7 @@ const admin = (method, body) => new Request('http://x/api/schedules?m=ministers'
 // before any settings: the default weekend times are offered
 let r = await onRequestGet({ env });
 let j = await r.json();
-ok(r.status === 200 && j.times.map((t) => t.key).join() === '6-16:00,0-09:00,0-11:00', 'default times, Saturday first: ' + JSON.stringify(j.times));
+ok(r.status === 200 && j.times.map((t) => t.key).join() === '6-16:00,0-09:00,0-11:00,holy', 'default times, Saturday first, then holy days: ' + JSON.stringify(j.times));
 ok(!('masses' in j) && !JSON.stringify(j).includes('@'), 'no people or contact details in the public list');
 
 // a person with a name on the schedule never shows up publicly
@@ -46,7 +46,7 @@ ok(j.data.servers['s-1'].name === 'Agnes Private', 'schedule untouched');
 
 // the coordinator's own Mass times are what is offered
 await adminPost({ request: admin('POST', { ops: [{ kind: 'config', body: { recurring: [{ dow: 0, time: '10:30', title: 'Sunday Mass' }] } }] }), env });
-ok(regularTimes(JSON.parse(table.get('sched-ministers-lectors').data)).map((t) => t.key).join() === '0-10:30', 'times follow the settings');
+ok(regularTimes(JSON.parse(table.get('sched-ministers-lectors').data)).map((t) => t.key).join() === '0-10:30,holy', 'times follow the settings');
 ok((await pub({ ...good, name: 'Bea', email: 'bea@example.com', roles: ['Lector'], times: ['0-09:00'] })).status === 400, 'old time no longer accepted');
 ok((await pub({ ...good, name: 'Bea', email: 'bea@example.com', roles: ['Lector'], times: ['0-10:30'] })).status === 200, 'new time accepted');
 

@@ -61,10 +61,17 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
 .grid .wd{font-size:.85rem;color:var(--ink-soft);font-variant-caps:all-small-caps;letter-spacing:.06em}
 .grid .day{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:1.02rem;border-radius:50%;border:2px solid transparent;background:none;padding:0;min-height:0;font-weight:400;color:var(--ink);font-family:inherit;cursor:default}
 .grid button.day{cursor:pointer}
+.grid button.day:hover{border-color:var(--stone-deep)}
 .grid .past{color:#b3aa9d}
 .grid .today{text-decoration:underline;text-underline-offset:3px;font-weight:700}
 .serve{border-color:var(--wine)!important;background:var(--wine)!important;color:var(--vellum)!important;font-weight:700!important}
-.open{border-color:var(--gold)!important;border-style:dashed!important}
+.open{border-color:var(--gold)!important;background:#fbf1d6!important;font-weight:700!important;box-shadow:0 0 0 3px rgba(184,145,58,.25),0 0 12px 3px rgba(184,145,58,.55);animation:glow 2.4s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 0 3px rgba(184,145,58,.15),0 0 4px 1px rgba(184,145,58,.3)}}
+@media (prefers-reduced-motion:reduce){.open{animation:none}}
+.detail p{margin:.2rem 0}
+.cxq{margin-top:.8rem;padding:.8rem 1rem;border:1px solid var(--stone-deep);border-left:3px solid var(--rubric);background:#fff;border-radius:3px}
+.cxq input{width:100%;font:inherit;border:1px solid var(--stone-deep);border-radius:3px;padding:.5rem .7rem;min-height:44px}
+.detail .row{margin-top:.5rem}
 .away{background:repeating-linear-gradient(135deg,#ddd5c8 0 3px,#eee8de 3px 6px)!important;color:var(--ink-soft)!important;text-decoration:line-through}
 .grid .sel{outline:2px solid var(--lapis);outline-offset:1px}
 .legend{list-style:none;padding:0;margin:.6rem 0 0;display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;font-size:1.05rem}
@@ -108,14 +115,14 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
 
     <section class="card" id="masses-card">
       <h2>My calendar</h2>
-      <p class="hint">Tap a marked date to see the Mass.</p>
+      <p class="hint">Tap any day to see its Mass or to mark that you can’t serve. It saves straight away.</p>
       <div class="months" id="months"></div>
       <ul class="legend" aria-label="What the marks mean">
         <li><span class="k serve">8</span> I am serving</li>
-        <li><span class="k open">8</span> Open, I could serve</li>
+        <li><span class="k open">8</span> Needs someone, I could serve</li>
         <li><span class="k away">8</span> I can't serve</li>
       </ul>
-      <p class="detail" id="detail" role="status"></p>
+      <div class="detail" id="detail" role="status"></div>
       <h2 style="margin-top:1.2rem">My next Masses</h2>
       <div id="masses"></div>
       <div class="row" id="calrow" hidden><button type="button" id="cal">Add my Masses to my phone's calendar</button></div>
@@ -205,11 +212,11 @@ function render() {
   $("awaybox").hidden = me.status !== "active";
   const up = me.upcoming || [];
   drawCalendar();
-  $("masses").innerHTML = up.length ? up.slice(0, 6).map((m) => `<div class="mass"><div class="d">${esc(fmtDate(m.date))}<small>${esc(fmtTime(m.time))}</small></div><div>${esc(m.title || "Mass")}<span class="role">${esc(ROLE[m.role] || m.role)}</span>${m.notes ? `<div class="mnote">${esc(m.notes)}</div>` : ""}</div></div>`).join("")
+  $("masses").innerHTML = up.length ? up.slice(0, 6).map((m) => `<div class="mass"><div class="d">${esc(fmtDate(m.date))}<small>${esc(fmtTime(m.time))}</small></div><div>${esc(m.title || "Mass")}<span class="role">${esc(ROLE[m.role] || m.role)}</span>${m.notes ? `<div class="mnote">${esc(m.notes)}</div>` : ""}<div><button type="button" class="link" data-cx="${esc(m.date)}" style="font-size:1.05rem">Can’t make it?</button></div></div></div>`).join("")
     : '<p class="none">You are not scheduled for any Masses yet. They will show here as soon as the coordinator places you.</p>';
   if (up.length > 6) $("masses").innerHTML += `<p class="hint" style="margin-top:.4rem">and ${up.length - 6} more on the calendar above.</p>`;
   $("calrow").hidden = !up.length;
-  $("times").innerHTML = (me.times || []).map((t) => `<label class="tick"><input type="checkbox" name="time" value="${esc(t.key)}"${(me.avail || []).includes(t.key) ? " checked" : ""}> ${esc(DOW[t.dow])} ${esc(fmtTime(t.time))}${t.title ? ` <small>${esc(t.title)}</small>` : ""}</label>`).join("") || '<p class="none">No regular Mass times are set yet.</p>';
+  $("times").innerHTML = (me.times || []).map((t) => `<label class="tick"><input type="checkbox" name="time" value="${esc(t.key)}"${(me.avail || []).includes(t.key) ? " checked" : ""}> ${t.key === "holy" ? `Holy days and major feasts <small>Christmas, Immaculate Conception, Mary Mother of God, Holy Week and the like</small>` : `${esc(DOW[t.dow])} ${esc(fmtTime(t.time))}${t.title ? ` <small>${esc(t.title)}</small>` : ""}`}</label>`).join("") || '<p class="none">No regular Mass times are set yet.</p>';
   away = (me.away || []).map((a) => ({ ...a }));
   drawAway();
   $("phone").value = me.phone || "";
@@ -237,8 +244,8 @@ function drawCalendar() {
       const d = ymd(new Date(first.getFullYear(), first.getMonth(), n)), x = dayInfo(d), past = d < t;
       const cls = ["day", past ? "past" : "", d === t ? "today" : "", !past && x.serve.length ? "serve" : !past && x.away ? "away" : !past && x.open.length ? "open" : "", d === selected ? "sel" : ""].filter(Boolean).join(" ");
       const said = [x.serve.length ? "serving" : "", x.away ? "away" : "", x.open.length && !x.serve.length ? "open places" : ""].filter(Boolean).join(", ");
-      cells += !past && (x.serve.length || x.open.length || x.away)
-        ? `<button type="button" class="${cls}" data-d="${d}" aria-label="${esc(fmtDate(d))}: ${said}">${n}</button>`
+      cells += !past
+        ? `<button type="button" class="${cls}" data-d="${d}" aria-label="${esc(fmtDate(d))}${said ? ": " + said : ""}">${n}</button>`
         : `<span class="${cls}">${n}</span>`;
     }
     html += `<div class="month"><h3>${MON[first.getMonth()]} ${first.getFullYear()}</h3><div class="grid">${cells}</div></div>`;
@@ -249,18 +256,91 @@ function showDay(d) {
   selected = d; drawCalendar();
   const x = dayInfo(d), parts = [];
   for (const m of x.serve) parts.push(`You serve as <b>${esc(ROLE[m.role] || m.role)}</b> at the ${esc(fmtTime(m.time))} ${esc(m.title || "Mass")}.`);
-  if (x.away) parts.push("You marked this day as away.");
-  if (!x.serve.length) for (const m of x.open) parts.push(`${esc(fmtTime(m.time))} ${esc(m.title || "Mass")}: ${m.count} ${esc(ROLE[m.role] || m.role)} ${m.count === 1 ? "place" : "places"} open. Ask the coordinator if you can take it.`);
-  $("detail").innerHTML = `<b>${esc(fmtDate(d))}.</b> ` + parts.join(" ");
+  if (x.away) parts.push(x.serve.length ? "You marked that you can’t serve this day. The coordinator will see it and find someone else." : "You marked that you can’t serve this day.");
+  if (!x.serve.length) for (const m of x.open) parts.push(`${esc(fmtTime(m.time))} ${esc(m.title || "Mass")} needs ${m.count} ${esc(ROLE[m.role] || m.role)}${m.count === 1 ? "" : "s"}.`);
+  if (!parts.length) parts.push("Nothing for you this day.");
+  const cancels = x.serve.map((m, i) => `<button type="button" class="cx" data-i="${i}">Cancel my ${esc(fmtTime(m.time))} (${esc(ROLE[m.role] || m.role)})</button>`).join("");
+  const takes = x.serve.length ? "" : x.open.map((m, i) => `<button type="button" class="primary tk" data-i="${i}">Take the ${esc(fmtTime(m.time))} (${esc(ROLE[m.role] || m.role)})</button>`).join("");
+  $("detail").innerHTML = `<p><b>${esc(fmtDate(d))}.</b> ${parts.join(" ")}</p><div class="row">${takes}${x.serve.length ? cancels : `<button type="button" id="toggle" class="${x.away || takes ? "" : "primary"}">${x.away ? "I can serve this day after all" : "I can’t serve this day"}</button>`}</div><div id="cxbox"></div>`;
+  if ($("toggle")) $("toggle").onclick = () => toggleAway(d);
+  $("detail").querySelectorAll(".cx").forEach((b) => b.onclick = () => askCancel(x.serve[+b.dataset.i], d));
+  $("detail").querySelectorAll(".tk").forEach((b) => b.onclick = () => takePlace(x.open[+b.dataset.i], d, b));
 }
+
+// First come, first served: take an open place.
+async function takePlace(m, d, btn) {
+  btn.disabled = true;
+  try {
+    me = await call("POST", { action: "take", mass: m.id, role: m.role });
+    render(); showDay(d);
+    $("detail").insertAdjacentHTML("afterbegin", '<p class="ok">It’s yours. Thank you! The coordinator has been told.</p>');
+  } catch (x) {
+    if (x.status === 409) { try { me = await call("GET"); render(); showDay(d); } catch (e) {} }
+    $("detail").insertAdjacentHTML("beforeend", `<p class="err">${esc(x.status === 401 ? "Please log in again." : x.message)}</p>`);
+  }
+}
+
+// Cancelling a place: one more tap to confirm, with an optional reason for the coordinator.
+function askCancel(m, d) {
+  $("cxbox").innerHTML = `<div class="cxq"><p>Cancel serving as <b>${esc(ROLE[m.role] || m.role)}</b> at the ${esc(fmtTime(m.time))} ${esc(m.title || "Mass")} on ${esc(fmtDate(m.date))}? Your place opens for someone else and the coordinator is told.</p>
+    <label class="q" for="cxr" style="margin-top:.4rem">Reason (optional)</label><input id="cxr" type="text" maxlength="300" placeholder="For example, out of town">
+    <div class="row"><button type="button" class="primary" id="cxyes">Yes, cancel my place</button><button type="button" id="cxno">No, keep it</button></div></div>`;
+  $("cxr").focus();
+  $("cxno").onclick = () => { $("cxbox").innerHTML = ""; };
+  $("cxyes").onclick = async () => {
+    $("cxyes").disabled = true;
+    try {
+      me = await call("POST", { action: "cancel", mass: m.id, role: m.role, reason: $("cxr").value });
+      render(); showDay(d);
+      const told = me.told ? ` We emailed ${me.told} ${me.told === 1 ? "minister" : "ministers"} who can serve then; the first to answer takes it.` : "";
+      $("detail").insertAdjacentHTML("afterbegin", `<p class="ok">Cancelled. The coordinator has been told, and this day is marked as one you can’t serve.${told}</p>`);
+    } catch (x) { $("cxyes").disabled = false; $("cxbox").insertAdjacentHTML("beforeend", `<p class="err">${esc(x.status === 401 ? "Please log in again." : x.message)}</p>`); }
+  };
+}
+
+// Marks one day as can't-serve, or clears it (splitting a longer stretch if needed), and saves at once.
+const shift = (s, n) => { const t = parse(s); t.setDate(t.getDate() + n); return ymd(t); };
+async function toggleAway(d) {
+  const before = away.map((a) => ({ ...a }));
+  if (isAway(d)) {
+    away = away.flatMap((a) => {
+      const to = a.to || a.from;
+      if (d < a.from || d > to) return [a];
+      const out = [];
+      if (a.from < d) out.push({ from: a.from, to: shift(d, -1) === a.from ? "" : shift(d, -1) });
+      if (d < to) out.push({ from: shift(d, 1), to: shift(d, 1) === to ? "" : to });
+      return out;
+    });
+  } else {
+    away.push({ from: d, to: "" });
+    away.sort((a, b) => (a.from < b.from ? -1 : 1));
+  }
+  drawAway(); showDay(d);
+  $("toggle").disabled = true;
+  try { me = await call("POST", { action: "update", away }); away = (me.away || []).map((a) => ({ ...a })); drawAway(); showDay(d); }
+  catch (x) { away = before; drawAway(); showDay(d); $("detail").insertAdjacentHTML("beforeend", `<p class="err">${esc(x.status === 401 ? "Please log in again." : x.message)}</p>`); }
+}
+$("masses").addEventListener("click", (e) => { const b = e.target.closest("button[data-cx]"); if (!b) return; showDay(b.dataset.cx); $("detail").scrollIntoView({ behavior: "smooth", block: "center" }); });
 $("months").addEventListener("click", (e) => { const b = e.target.closest("button[data-d]"); if (b) showDay(b.dataset.d); });
 
 function drawAway() {
   $("away").innerHTML = away.length ? away.map((a, i) => `<span class="chip">${esc(fmtDate(a.from))}${a.to && a.to !== a.from ? " – " + esc(fmtDate(a.to)) : ""}<button type="button" data-i="${i}" aria-label="Remove these dates">×</button></span>`).join("") : '<span class="none">None</span>';
 }
 
+// A link from an email (?take=<Mass>&role=<role>) opens that day once logged in.
+const want = new URLSearchParams(location.search);
+function openWanted() {
+  const id = want.get("take"); if (!id || !me) return;
+  const m = (me.open || []).find((o) => o.id === id) || (me.upcoming || []).find((o) => o.id === id);
+  const date = m ? m.date : (id.match(/^m-(\d{4}-\d{2}-\d{2})/) || [])[1];
+  history.replaceState(null, "", location.pathname); want.delete("take");
+  if (!date) return;
+  showDay(date);
+  if (!m) $("detail").insertAdjacentHTML("afterbegin", '<p class="err">Thank you! Someone has already taken that place.</p>');
+  $("masses-card").scrollIntoView({ behavior: "smooth" });
+}
 async function load() {
-  try { me = await call("GET"); render(); }
+  try { me = await call("GET"); render(); openWanted(); }
   catch (e) { showLogin(e.status === 401 ? "" : e.message); }
 }
 

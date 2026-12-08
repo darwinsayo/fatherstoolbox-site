@@ -51,6 +51,68 @@ let D = await data();
 ok(D.servers['s-ann'].phone === '555-0199' && D.servers['s-ann'].name === 'Ann Lee' && D.servers['s-ann'].roles.join() === 'Host,Lector', 'name and roles untouched');
 ok(D.servers['s-bob'].name === 'Bob Secret', 'others untouched');
 
+// saving only away days leaves the rest alone
+r = await act({ action: 'update', away: [] }, c);
+D = await data();
+ok(r.status === 200 && D.servers['s-ann'].phone === '555-0199' && D.servers['s-ann'].avail.join() === '6-16:00,0-09:00' && D.servers['s-ann'].away.length === 0, 'partial update keeps phone and times');
+
+// cancelling a place: it opens, the day becomes away, the coordinator gets a notice
+j = await (await me(c)).json();
+const mine = j.upcoming[0];
+ok((await act({ action: 'cancel', mass: 'm2', role: 'Host' }, c)).status === 404, 'cannot cancel a Mass she is not at');
+r = await act({ action: 'cancel', mass: mine.id, role: mine.role, reason: 'Out of town' }, c);
+j = await r.json();
+D = await data();
+ok(r.status === 200 && j.upcoming.length === 0, 'place gone from her page');
+ok(D.masses.m1.slots[0].sid === '' && D.masses.m1.slots[1].sid === 's-bob', 'her place opened, others kept');
+ok(D.servers['s-ann'].away.some((a) => a.from === d1), 'day marked away so auto-fill skips her');
+const n = Object.values(D.notices);
+ok(n.length === 1 && n[0].name === 'Ann Lee' && n[0].reason === 'Out of town' && typeof n[0].short === 'boolean' && n[0].role === 'Host', 'coordinator notice: ' + JSON.stringify(n));
+await admin({ ops: [{ kind: 'masses', id: 'm1', body: { ...D.masses.m1, slots: [{ role: 'Host', sid: 's-ann' }, ...D.masses.m1.slots.slice(1)] } }] });
+
+// cancelling emails everyone available for that place (and nobody else); first to take it gets it
+{
+  const sent = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { sent.push({ url, body: JSON.parse(init.body) }); return new Response('{}', { status: 200 }); };
+  env.RESEND_API_KEY = 'k';
+  await admin({ ops: [
+    { kind: 'servers', id: 's-cy', body: { name: 'Cy Free', login: 'cy@example.com', roles: ['Host'], active: true } },
+    { kind: 'servers', id: 's-di', body: { name: 'Di Away', contact: 'di@example.com, 555', roles: ['Host'], away: [{ from: d1 }], active: true } },
+    { kind: 'servers', id: 's-ed', body: { name: 'Ed Lector', login: 'ed@example.com', roles: ['Lector'], active: true } },
+    { kind: 'servers', id: 's-fay', body: { name: 'Fay Busy', login: 'fay@example.com', roles: ['Host'], active: true } },
+    { kind: 'masses', id: 'm4', body: { date: d1, time: '07:00', title: 'Early Mass', slots: [{ role: 'Host', sid: 's-fay' }] } },
+  ] });
+  await act({ action: 'setpw', sid: 's-cy', email: 'cy@example.com', password: 'cypassword' }, '', { 'x-admin-password': 'secret' });
+  r = await act({ action: 'cancel', mass: 'm1', role: 'Host', reason: '' }, c);
+  j = await r.json();
+  const to = sent.flatMap((x) => x.body.map((e) => e.to[0]));
+  ok(j.told === 1 && to.join() === 'cy@example.com', 'only Cy is emailed (Di away, Ed wrong role, Fay at another Mass, Bob already there): ' + to.join());
+  ok(sent[0] && sent[0].url.endsWith('/emails/batch') && sent[0].body[0].text.includes('/schedules/ministers/me/?take=m1&role=Host'), 'email has the take link');
+  globalThis.fetch = realFetch; delete env.RESEND_API_KEY;
+  const cy = cookieOf(await act({ action: 'login', email: 'cy@example.com', password: 'cypassword' }));
+  j = await (await me(cy)).json();
+  ok(j.open.some((o) => o.id === 'm1' && o.role === 'Host'), 'Cy sees the open place');
+  r = await act({ action: 'take', mass: 'm1', role: 'Host' }, cy);
+  j = await r.json();
+  ok(r.status === 200 && j.upcoming.some((u) => u.id === 'm1'), 'Cy takes it');
+  r = await act({ action: 'take', mass: 'm1', role: 'Host' }, cy);
+  ok(r.status === 409, 'cannot take twice');
+  await admin({ ops: [{ kind: 'masses', id: 'm1', body: { ...(await data()).masses.m1, slots: [{ role: 'Host', sid: 's-ann' }, { role: 'Host', sid: 's-bob' }, { role: 'Lector', sid: '' }] } }] });
+  D = await data();
+  ok(Object.values(D.notices).some((x) => x.kind === 'take' && x.name === 'Cy Free'), 'coordinator told who took it');
+}
+
+// holy days: someone who ticked only weekend times is not offered a holy-day Mass
+{
+  const { availableFor } = await import('../functions/api/minister.js');
+  const reg = new Set(['6-16:00']);
+  ok(availableFor(['6-16:00'], { date: '2026-12-08', time: '19:00', type: 'solemn' }, reg) === false, 'holy day needs holy ticked');
+  ok(availableFor(['6-16:00', 'holy'], { date: '2026-12-08', time: '19:00', type: 'solemn' }, reg) === true, 'holy ticked');
+  ok(availableFor([], { date: '2026-12-08', time: '19:00', type: 'solemn' }, reg) === true, 'nothing ticked means any time');
+  ok(availableFor(['holy'], { date: '2026-12-12', time: '16:00', type: 'sunday' }, reg) === false, 'regular time still needs that time');
+}
+
 // log out, wrong password, log in again
 await act({ action: 'logout' }, c);
 ok((await me(c)).status === 401, 'logged out');

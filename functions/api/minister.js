@@ -5,7 +5,10 @@
 //                                            status is "active" (on the roster), "pending" (sign-up not yet added) or "none".
 //   POST { action: "login", email, password }
 //   POST { action: "logout" }
-//   POST { action: "update", phone, avail: ["6-16:00"], away: [{ from, to }] }   (their own record only)
+//   POST { action: "update", phone, avail: ["6-16:00"], away: [{ from, to }] }   (their own record only; each field optional)
+//   POST { action: "cancel", mass, role, reason }   gives up one of their places; tells the coordinator and emails
+//                                                    everyone available (Resend, RESEND_API_KEY; from SCHEDULE_FROM or CONTACT_FROM)
+//   POST { action: "take", mass, role }              takes an open place in their own role, first come first served
 //   POST { action: "password", current, next }
 //   POST { action: "setpw", sid, email, password }  with the x-admin-password header: the coordinator sets or resets
 //                                                    a minister's password and links the login to that person.
@@ -104,7 +107,19 @@ function regularTimes(data) {
     const key = `${r.dow}-${r.time}`;
     if (!seen.has(key)) { seen.add(key); out.push({ key, dow: r.dow, time: r.time, title: clean(r.title, 80) }); }
   }
-  return out.sort((a, b) => ((a.dow + 1) % 7) - ((b.dow + 1) % 7) || (a.time < b.time ? -1 : 1));
+  out.sort((a, b) => ((a.dow + 1) % 7) - ((b.dow + 1) % 7) || (a.time < b.time ? -1 : 1));
+  out.push({ key: "holy", dow: null, time: "", title: "Holy days and major feasts" });
+  return out;
+}
+
+// Whether someone who ticked these times can serve this Mass. Nothing ticked means any time.
+// Regular Mass times need that time ticked; holy days and feasts (kind "solemn") need "holy" ticked.
+export function availableFor(avail, m, regular) {
+  if (!Array.isArray(avail) || !avail.length) return true;
+  const key = `${new Date(m.date + "T12:00:00Z").getUTCDay()}-${m.time}`;
+  if (regular.has(key)) return avail.includes(key);
+  if (m.type === "solemn") return avail.includes("holy");
+  return true;
 }
 
 function today() {
@@ -126,17 +141,17 @@ function page(data, email) {
   const roles = new Set(out.roles);
   // Regular Masses at times the person did not tick are not offered as open to them.
   const avail = Array.isArray(p.avail) ? p.avail : [], regular = new Set(base.times.map((t) => t.key));
-  const canMake = (m) => { if (!avail.length) return true; const k = `${new Date(m.date + "T12:00:00Z").getUTCDay()}-${m.time}`; return !regular.has(k) || avail.includes(k); };
-  for (const m of Object.values(data.masses || {})) {
+  const canMake = (m) => availableFor(avail, m, regular);
+  for (const [mid, m] of Object.entries(data.masses || {})) {
     if (!m || !isDate(m.date) || m.date < from || m.date > to) continue;
     const slots = (Array.isArray(m.slots) ? m.slots : []).filter(Boolean);
     const base = { date: m.date, time: String(m.time || ""), title: clean(m.title, 120), type: String(m.type || "") };
-    for (const s of slots) if (s.sid === found.id) upcoming.push({ ...base, role: s.role, notes: clean(m.notes, 300) });
+    for (const s of slots) if (s.sid === found.id) upcoming.push({ ...base, id: mid, role: s.role, notes: clean(m.notes, 300) });
     // Open places this person could take: their own roles, at Masses they are not already serving. Counts only, never names.
-    if (!slots.some((s) => s.sid === found.id) && canMake(m)) {
+    if (!slots.some((s) => s.sid === found.id) && canMake(m) && !awayOn(p, m.date)) {
       const n = {};
       for (const s of slots) if (!s.sid && roles.has(s.role)) n[s.role] = (n[s.role] || 0) + 1;
-      for (const [role, count] of Object.entries(n)) open.push({ ...base, role, count });
+      for (const [role, count] of Object.entries(n)) open.push({ ...base, id: mid, role, count });
     }
   }
   const order = (a, b) => (a.date + a.time < b.date + b.time ? -1 : 1);
@@ -173,7 +188,7 @@ async function login(db, body) {
   return json({ ok: true }, 200, { "set-cookie": await startSession(db, email) });
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   const db = env.RSVP_DB;
   if (!db) return json({ error: "Logins are not set up yet." }, 503);
   let body = {};
@@ -197,6 +212,8 @@ export async function onRequestPost({ request, env }) {
       return json({ ok: true });
     }
     if (body.action === "update") return await update(db, email, body);
+    if (body.action === "cancel") return await cancel(db, email, body, { env, origin: new URL(request.url).origin, waitUntil });
+    if (body.action === "take") return await take(db, email, body);
     return json({ error: "Unknown action." }, 400);
   } catch (err) { console.error("minister action failed", err); return json({ error: "Something went wrong. Please try again." }, 500); }
 }
@@ -206,11 +223,14 @@ async function update(db, email, body) {
   const found = findPerson(data, email);
   if (found.status === "none") return json({ error: "Your name is not on the schedule yet." }, 404);
   const allowed = new Set(regularTimes(data).map((t) => t.key));
+  // Only the fields sent are changed, so the calendar can save away days alone.
+  const has = (k) => Object.prototype.hasOwnProperty.call(body, k);
   const avail = [...new Set((Array.isArray(body.avail) ? body.avail : []).map(String))].filter((k) => allowed.has(k));
   const phone = clean(body.phone, 40);
   const next = { ...data };
   if (found.status === "pending") {
-    next.signups = { ...data.signups, [found.id]: { ...found.person, phone: phone || found.person.phone, times: avail } };
+    const u = found.person;
+    next.signups = { ...data.signups, [found.id]: { ...u, phone: has("phone") && phone ? phone : u.phone, times: has("avail") ? avail : u.times } };
   } else {
     const away = (Array.isArray(body.away) ? body.away : []).slice(0, 60)
       .filter((a) => a && isDate(a.from) && (!a.to || (isDate(a.to) && a.to >= a.from)))
@@ -218,13 +238,150 @@ async function update(db, email, body) {
     const p = found.person;
     // Keep any past away dates the coordinator entered; replace the upcoming ones with what the person sent.
     const keep = (Array.isArray(p.away) ? p.away : []).filter((a) => (a.to || a.from) < today());
-    const person = { ...p, avail, away: [...keep, ...away], phone };
-    if (phone !== (p.phone || "")) person.contact = [p.login, phone].filter(Boolean).join(", ");
+    const person = { ...p };
+    if (has("avail")) person.avail = avail;
+    if (has("away")) person.away = [...keep, ...away];
+    if (has("phone")) person.phone = phone;
+    if (has("phone") && phone !== (p.phone || "")) person.contact = [p.login, phone].filter(Boolean).join(", ");
     next.servers = { ...data.servers, [found.id]: person };
   }
   const text = JSON.stringify(next);
   if (text.length > MAX_TOTAL) return json({ error: "The schedule is full. Please contact the coordinator." }, 503);
   await save(db, SLUG, text);
+  return json(page(next, email));
+}
+
+// A minister cancels one place they were given: the place opens again, the day is marked as away so
+// auto-fill does not put them back, and a notice goes to the coordinator on the schedule page.
+async function cancel(db, email, body, ctx = {}) {
+  const { data } = await load(db, SLUG);
+  const found = findPerson(data, email);
+  if (found.status !== "active") return json({ error: "Your name is not on the schedule yet." }, 404);
+  const id = String(body.mass || ""), m = data.masses[id];
+  const i = m && Array.isArray(m.slots) ? m.slots.findIndex((s) => s && s.sid === found.id && (!body.role || s.role === body.role)) : -1;
+  if (i < 0) return json({ error: "You are not scheduled at that Mass any more." }, 404);
+  if (m.date < today()) return json({ error: "That Mass has already passed." }, 400);
+  const role = m.slots[i].role;
+  const slots = m.slots.map((s, k) => (k === i ? { ...s, sid: "" } : s));
+  const p = found.person, away = Array.isArray(p.away) ? p.away : [];
+  const isAway = away.some((a) => m.date >= a.from && m.date <= (a.to || a.from));
+  const now = Date.now();
+  const hours = (Date.parse(`${m.date}T${/^\d{2}:\d{2}$/.test(m.time || "") ? m.time : "12:00"}:00-05:00`) - now) / 3600000;
+  const nid = "n-" + now.toString(36) + Math.random().toString(36).slice(2, 6);
+  const next = {
+    ...data,
+    masses: { ...data.masses, [id]: { ...m, slots } },
+    servers: { ...data.servers, [found.id]: isAway ? p : { ...p, away: [...away, { from: m.date, to: "" }] } },
+    notices: { ...(data.notices || {}), [nid]: { kind: "cancel", sid: found.id, name: p.name || "", mass: id, date: m.date, time: String(m.time || ""), title: clean(m.title, 120), role, reason: clean(body.reason, 300), short: hours < 48, created: new Date(now).toISOString() } },
+  };
+  // Tell everyone who could take the place. First to press "Take" gets it.
+  const who = ctx.env && ctx.env.RESEND_API_KEY ? eligibleFor(next, id, role, found.id) : [];
+  next.notices[nid].told = who.length;
+  const text = JSON.stringify(next);
+  if (text.length > MAX_TOTAL) return json({ error: "The schedule is full. Please contact the coordinator." }, 503);
+  await save(db, SLUG, text);
+  if (who.length) {
+    const sending = sendOpenings(ctx.env, ctx.origin, next, id, role, who).catch((e) => console.error("opening emails failed", e));
+    if (ctx.waitUntil) ctx.waitUntil(sending); else await sending;
+  }
+  return json({ ...page(next, email), told: who.length });
+}
+
+const emailOf = (s) => normEmail(s.login) || normEmail((String(s.contact || "").match(/[^\s,;<>]+@[^\s,;<>]+\.[^\s,;<>]+/) || [""])[0]);
+const awayOn = (s, d) => (Array.isArray(s.away) ? s.away : []).some((a) => a && d >= a.from && d <= (a.to || a.from));
+
+// Active ministers with an email who serve in this role, are not away that day, can make that time,
+// and are not already at that Mass or at another Mass that day.
+export function eligibleFor(data, mid, role, exceptSid) {
+  const m = data.masses[mid];
+  if (!m) return [];
+  const regular = new Set(regularTimes(data).map((t) => t.key));
+  const busy = new Set();
+  for (const x of Object.values(data.masses)) if (x && x.date === m.date) for (const s of x.slots || []) if (s && s.sid) busy.add(s.sid);
+  const out = [];
+  for (const [sid, s] of Object.entries(data.servers || {})) {
+    if (!s || sid === exceptSid || s.active === false || busy.has(sid)) continue;
+    if (!(Array.isArray(s.roles) && s.roles.includes(role)) || awayOn(s, m.date)) continue;
+    if (!availableFor(s.avail, m, regular)) continue;
+    const email = emailOf(s);
+    if (validEmail(email)) out.push({ sid, name: s.name || "", email });
+  }
+  return out;
+}
+
+const ROLE_NAMES = { Host: "Extraordinary Minister (EMHC)", Lector: "Lector", Cup: "Precious Blood", Homebound: "Homebound visit" };
+function niceWhen(m) {
+  const d = new Date(m.date + "T12:00:00Z");
+  const day = d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+  let time = "";
+  if (/^\d{2}:\d{2}$/.test(m.time || "")) { let [h, mi] = m.time.split(":").map(Number); const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; time = `${h}:${String(mi).padStart(2, "0")} ${ap}`; }
+  return { day, time };
+}
+
+// One email per person (nobody sees anyone else's address), sent through Resend's batch API.
+async function sendOpenings(env, origin, data, mid, role, who) {
+  const m = data.masses[mid], { day, time } = niceWhen(m);
+  const parish = clean(data.config && data.config.parish, 120);
+  const what = `${ROLE_NAMES[role] || role} at the ${time ? time + " " : ""}${m.title || "Mass"}, ${day}`;
+  const link = `${origin}/schedules/ministers/me/?take=${encodeURIComponent(mid)}&role=${encodeURIComponent(role)}`;
+  const from = env.SCHEDULE_FROM || env.CONTACT_FROM || "Father's Tool Box <hello@fatherstoolbox.com>";
+  for (let i = 0; i < who.length; i += 100) {
+    const batch = who.slice(i, i + 100).map((p) => ({
+      from, to: [p.email],
+      subject: `Can you serve? ${ROLE_NAMES[role] || role}, ${day}`,
+      text: [
+        `Dear ${p.name.split(" ")[0] || "friend"},`,
+        "",
+        `A place has opened: ${what}.`,
+        "",
+        "If you can take it, press this link and log in. The first person to take it gets it:",
+        link,
+        "",
+        "If someone has already taken it, the page will say so. Thank you for your service.",
+        "",
+        parish ? `${parish} · Extraordinary Ministers and Lectors` : "Extraordinary Ministers and Lectors",
+      ].join("\n"),
+    }));
+    const res = await fetch("https://api.resend.com/emails/batch", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify(batch),
+    });
+    if (!res.ok) console.error("Resend batch error", res.status, await res.text());
+  }
+}
+
+// First come, first served: a minister takes an open place in one of their roles.
+async function take(db, email, body) {
+  const { data } = await load(db, SLUG);
+  const found = findPerson(data, email);
+  if (found.status !== "active") return json({ error: "Your name is not on the schedule yet." }, 404);
+  const id = String(body.mass || ""), m = data.masses[id], role = String(body.role || "");
+  if (!m) return json({ error: "That Mass is no longer on the schedule." }, 404);
+  if (m.date < today()) return json({ error: "That Mass has already passed." }, 400);
+  const p = found.person;
+  if (!(Array.isArray(p.roles) && p.roles.includes(role))) return json({ error: "That place is for a role you are not set up for. Please speak to the coordinator." }, 400);
+  const slots = Array.isArray(m.slots) ? m.slots : [];
+  if (slots.some((s) => s && s.sid === found.id)) return json({ error: "You are already serving at that Mass." }, 409);
+  const i = slots.findIndex((s) => s && s.role === role && !s.sid);
+  if (i < 0) return json({ error: "Thank you! Someone has already taken that place.", taken: true }, 409);
+  const now = Date.now(), nid = "n-" + now.toString(36) + Math.random().toString(36).slice(2, 6);
+  // Taking a place on a day they had marked away clears that one day.
+  const away = (Array.isArray(p.away) ? p.away : []).flatMap((a) => {
+    const to = a.to || a.from;
+    if (!a || m.date < a.from || m.date > to) return [a];
+    const out = [], dd = (s, n) => { const d = new Date(s + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+    if (a.from < m.date) out.push({ from: a.from, to: dd(m.date, -1) === a.from ? "" : dd(m.date, -1) });
+    if (m.date < to) out.push({ from: dd(m.date, 1), to: dd(m.date, 1) === to ? "" : to });
+    return out;
+  });
+  const next = {
+    ...data,
+    masses: { ...data.masses, [id]: { ...m, slots: slots.map((s, k) => (k === i ? { ...s, sid: found.id } : s)) } },
+    servers: { ...data.servers, [found.id]: { ...p, away } },
+    notices: { ...(data.notices || {}), [nid]: { kind: "take", sid: found.id, name: p.name || "", mass: id, date: m.date, time: String(m.time || ""), title: clean(m.title, 120), role, created: new Date(now).toISOString() } },
+  };
+  await save(db, SLUG, JSON.stringify(next));
   return json(page(next, email));
 }
 
