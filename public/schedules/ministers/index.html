@@ -433,7 +433,7 @@ addEventListener('hashchange',render);
 /* start */
 const MIME={csv:'text/csv',html:'text/html',ics:'text/calendar'};
 dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:(MIME[filename.split('.').pop()]||'text/plain')+';charset=utf-8'}));a.download=filename;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);return{status:'saved'}}};
-setRange('14');render();status('');
+setRange('4m');render();status('');
 $('#gform').addEventListener('submit',async e=>{e.preventDefault();const p=$('#pw').value;if(!p)return;$('#gerr').textContent='Opening…';try{await unlock(p);$('#gerr').textContent='';$('#pw').value=''}catch(x){$('#gerr').textContent=x.message}});
 (async()=>{let saved='';try{saved=localStorage.getItem(PW_KEY)||''}catch(e){}if(saved){try{await unlock(saved)}catch(e){lock(e.status===401?'':e.message)}}})();
 setInterval(refresh,30000);document.addEventListener('visibilitychange',refresh);
