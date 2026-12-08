@@ -38,7 +38,7 @@ Stylesheets and scripts are linked with a version tag, such as `/styles.css?v=20
 3. Pages project, Custom domains, Set up a custom domain: add `fatherstoolbox.com`, then `www.fatherstoolbox.com`.
 
 ## Pages
-Home (`index.html`), About, Resources (`resources.html`, which lists Parish times under `/parishtimes/` the Liturgical calendar under `/calendar/`, the fill-in-the-blank homily under `/homily/` and The Library under `/library/`), Contact and a 404 page.
+Home (`index.html`), About, My Parish (`parishes/index.html`, with a drop-down listing each parish; a parish page such as `parishes/st-cecilia/` shows its events and parish tools like the Extraordinary Ministers and Lectors sign-up), Resources (`resources.html`, which lists Parish times under `/parishtimes/` the Liturgical calendar under `/calendar/`, the fill-in-the-blank homily under `/homily/` and The Library under `/library/`), Contact and a 404 page.
 
 ## Contact form (Resend)
 1. In Resend, make sure fatherstoolbox.com is a verified sending domain (or use another verified domain; see `CONTACT_FROM`).

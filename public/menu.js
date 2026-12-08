@@ -1,12 +1,12 @@
-/* The Resources drop-down in the header. Opens on hover or focus where there is a mouse.
+/* The drop-down menus in the header (Resources and My Parish). Opens on hover or focus where there is a mouse.
    On touch screens a tap on the word Resources or the arrow opens it; "All resources" inside goes to the page. Arrow keys move through it; Escape closes it. */
 (function () {
   'use strict';
-  var li = document.querySelector('.site-header .has-menu');
-  if (!li) return;
+  var menus = [].slice.call(document.querySelectorAll('.site-header .has-menu'));
+  menus.forEach(function (li) {
   var btn = li.querySelector('.menu-toggle'), top = li.querySelector('a'), items = [].slice.call(li.querySelectorAll('.submenu a'));
   var hover = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches, timer;
-  function set(open) { li.classList.toggle('open', open); btn.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+  function set(open) { if (open) menus.forEach(function (o) { if (o !== li && o.classList.contains('open')) { o.classList.remove('open'); o.querySelector('.menu-toggle').setAttribute('aria-expanded', 'false'); } }); li.classList.toggle('open', open); btn.setAttribute('aria-expanded', open ? 'true' : 'false'); }
   function isOpen() { return li.classList.contains('open'); }
   btn.addEventListener('click', function (e) { e.preventDefault(); set(!isOpen()); if (isOpen() && e.detail === 0) items[0].focus(); });
   if (hover) {
@@ -26,4 +26,5 @@
     else if ((e.key === 'Home' || e.key === 'End') && i >= 0) { e.preventDefault(); items[e.key === 'Home' ? 0 : items.length - 1].focus(); }
   });
   document.addEventListener('click', function (e) { if (isOpen() && !li.contains(e.target)) set(false); });
+  });
 })();
