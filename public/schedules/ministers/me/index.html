@@ -279,7 +279,7 @@ async function takePlace(m, d, btn) {
   }
 }
 
-// Cancelling a place: one more tap to confirm, with an optional reason for the coordinator.
+// Cancelling a place: one more tap to confirm.
 function askCancel(m, d) {
   $("cxbox").innerHTML = `<div class="cxq"><p>Cancel serving as <b>${esc(ROLE[m.role] || m.role)}</b> at the ${esc(fmtTime(m.time))} ${esc(m.title || "Mass")} on ${esc(fmtDate(m.date))}? Your place opens for someone else and the coordinator is told.</p>
     <div class="row"><button type="button" class="primary" id="cxyes">Yes, cancel my place</button><button type="button" id="cxno">No, keep it</button></div></div>`;
