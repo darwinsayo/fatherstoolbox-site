@@ -70,7 +70,6 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
 @media (prefers-reduced-motion:reduce){.open{animation:none}}
 .detail p{margin:.2rem 0}
 .cxq{margin-top:.8rem;padding:.8rem 1rem;border:1px solid var(--stone-deep);border-left:3px solid var(--rubric);background:#fff;border-radius:3px}
-.cxq input{width:100%;font:inherit;border:1px solid var(--stone-deep);border-radius:3px;padding:.5rem .7rem;min-height:44px}
 .detail .row{margin-top:.5rem}
 .away{background:repeating-linear-gradient(135deg,#ddd5c8 0 3px,#eee8de 3px 6px)!important;color:var(--ink-soft)!important;text-decoration:line-through}
 .grid .sel{outline:2px solid var(--lapis);outline-offset:1px}
@@ -283,14 +282,13 @@ async function takePlace(m, d, btn) {
 // Cancelling a place: one more tap to confirm, with an optional reason for the coordinator.
 function askCancel(m, d) {
   $("cxbox").innerHTML = `<div class="cxq"><p>Cancel serving as <b>${esc(ROLE[m.role] || m.role)}</b> at the ${esc(fmtTime(m.time))} ${esc(m.title || "Mass")} on ${esc(fmtDate(m.date))}? Your place opens for someone else and the coordinator is told.</p>
-    <label class="q" for="cxr" style="margin-top:.4rem">Reason (optional)</label><input id="cxr" type="text" maxlength="300" placeholder="For example, out of town">
     <div class="row"><button type="button" class="primary" id="cxyes">Yes, cancel my place</button><button type="button" id="cxno">No, keep it</button></div></div>`;
-  $("cxr").focus();
+  $("cxyes").focus();
   $("cxno").onclick = () => { $("cxbox").innerHTML = ""; };
   $("cxyes").onclick = async () => {
     $("cxyes").disabled = true;
     try {
-      me = await call("POST", { action: "cancel", mass: m.id, role: m.role, reason: $("cxr").value });
+      me = await call("POST", { action: "cancel", mass: m.id, role: m.role });
       render(); showDay(d);
       const told = me.told ? ` We emailed ${me.told} ${me.told === 1 ? "minister" : "ministers"} who can serve then; the first to answer takes it.` : "";
       $("detail").insertAdjacentHTML("afterbegin", `<p class="ok">Cancelled. The coordinator has been told, and this day is marked as one you can’t serve.${told}</p>`);

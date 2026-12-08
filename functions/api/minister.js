@@ -6,7 +6,7 @@
 //   POST { action: "login", email, password }
 //   POST { action: "logout" }
 //   POST { action: "update", phone, avail: ["6-16:00"], away: [{ from, to }] }   (their own record only; each field optional)
-//   POST { action: "cancel", mass, role, reason }   gives up one of their places; tells the coordinator and emails
+//   POST { action: "cancel", mass, role }   gives up one of their places; tells the coordinator and emails
 //                                                    everyone available (Resend, RESEND_API_KEY; from SCHEDULE_FROM or CONTACT_FROM)
 //   POST { action: "take", mass, role }              takes an open place in their own role, first come first served
 //   POST { action: "password", current, next }
@@ -272,7 +272,7 @@ async function cancel(db, email, body, ctx = {}) {
     ...data,
     masses: { ...data.masses, [id]: { ...m, slots } },
     servers: { ...data.servers, [found.id]: isAway ? p : { ...p, away: [...away, { from: m.date, to: "" }] } },
-    notices: { ...(data.notices || {}), [nid]: { kind: "cancel", sid: found.id, name: p.name || "", mass: id, date: m.date, time: String(m.time || ""), title: clean(m.title, 120), role, reason: clean(body.reason, 300), short: hours < 48, created: new Date(now).toISOString() } },
+    notices: { ...(data.notices || {}), [nid]: { kind: "cancel", sid: found.id, name: p.name || "", mass: id, date: m.date, time: String(m.time || ""), title: clean(m.title, 120), role, short: hours < 48, created: new Date(now).toISOString() } },
   };
   // Tell everyone who could take the place. First to press "Take" gets it.
   const who = ctx.env && ctx.env.RESEND_API_KEY ? eligibleFor(next, id, role, found.id) : [];

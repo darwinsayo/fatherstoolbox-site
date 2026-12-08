@@ -67,7 +67,7 @@ ok(r.status === 200 && j.upcoming.length === 0, 'place gone from her page');
 ok(D.masses.m1.slots[0].sid === '' && D.masses.m1.slots[1].sid === 's-bob', 'her place opened, others kept');
 ok(D.servers['s-ann'].away.some((a) => a.from === d1), 'day marked away so auto-fill skips her');
 const n = Object.values(D.notices);
-ok(n.length === 1 && n[0].name === 'Ann Lee' && n[0].reason === 'Out of town' && typeof n[0].short === 'boolean' && n[0].role === 'Host', 'coordinator notice: ' + JSON.stringify(n));
+ok(n.length === 1 && n[0].name === 'Ann Lee' && !('reason' in n[0]) && typeof n[0].short === 'boolean' && n[0].role === 'Host', 'coordinator notice: ' + JSON.stringify(n));
 await admin({ ops: [{ kind: 'masses', id: 'm1', body: { ...D.masses.m1, slots: [{ role: 'Host', sid: 's-ann' }, ...D.masses.m1.slots.slice(1)] } }] });
 
 // cancelling emails everyone available for that place (and nobody else); first to take it gets it
