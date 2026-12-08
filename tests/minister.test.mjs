@@ -189,6 +189,42 @@ await admin({ ops: [{ kind: 'masses', id: 'm1', body: { ...D.masses.m1, slots: [
   ok(r.status === 200 && j.emailed >= 3 && sent.every((m) => m.subject === 'Training' && m.text.includes('Saturday at 10') && m.to.length === 1), 'emailed one each');
   ok((await ann({ action: 'announce', id: 'a2' }, 'secret')).status === 409, 'only once');
   ok((await data()).announcements.a2.emailed === j.emailed, 'marked as emailed');
+  // "I've read this": kept per person, shown back to them, and the coordinator can see who
+  let page = await (await me(c)).json();
+  ok(page.announcements.every((x) => x.id && x.read === false), 'not read yet: ' + JSON.stringify(page.announcements));
+  r = await act({ action: 'read', id: 'a2' }, c);
+  page = await r.json();
+  ok(r.status === 200 && page.announcements.find((x) => x.id === 'a2').read === true && page.announcements.find((x) => x.id === 'a3').read === false, 'marked read for her only');
+  ok(!!(await data()).announcements.a2.reads['s-ann'], 'the coordinator sees she read it');
+  ok((await act({ action: 'read', id: 'nope' }, c)).status === 404, 'unknown announcement');
+  ok((await act({ action: 'read', id: 'a2' })).status === 401, 'must be logged in');
+  globalThis.fetch = realFetch;
+}
+
+// emailing the schedule: each minister their own dates, the secretary the master list and a PDF per month
+{
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { calls.push({ url, body: JSON.parse(init.body) }); return new Response('{}', { status: 200 }); };
+  const e2 = { ...env, RESEND_API_KEY: 'k' };
+  const send = (body, pw) => onRequestPost({ request: new Request('https://x/api/minister', { method: 'POST', headers: H('', { 'x-admin-password': pw }), body: JSON.stringify(body) }), env: e2 });
+  const cfgNow = (await data()).config || {};
+  await admin({ ops: [{ kind: 'config', id: 'main', body: { ...cfgNow, parish: 'St. Joseph Parish', secretary: 'office@parish.org' } }] });
+  ok((await send({ action: 'sendschedule', from: soon(0), to: soon(120) }, 'nope')).status === 401, 'sending the schedule needs the coordinator password');
+  r = await send({ action: 'sendschedule', from: soon(0), to: soon(120) }, 'secret');
+  j = await r.json();
+  const batch = calls.filter((x) => x.url.endsWith('/emails/batch')).flatMap((x) => x.body);
+  const sec = calls.find((x) => x.url.endsWith('/emails'));
+  const annMail = batch.find((m) => m.to[0] === 'ann@example.com');
+  ok(r.status === 200 && j.emailed === batch.length && annMail && annMail.text.includes('Vigil Mass') && batch.every((m) => m.to.length === 1), 'each minister gets their own dates: ' + JSON.stringify(batch.map((m) => m.to)));
+  ok(!batch.some((m) => m.text.includes('Bob Secret') && m.to[0] !== 'bob@example.com'), 'nobody sees anyone else in their own email');
+  ok(sec && sec.body.to[0] === 'office@parish.org' && j.secretary === 'office@parish.org', 'the secretary gets the full list');
+  const files = (sec && sec.body.attachments) || [];
+  ok(files[0] && files[0].filename.startsWith('master-list-') && files.length >= 2 && files.slice(1).every((f) => /^sacristy-[a-z]+-\d{4}\.pdf$/.test(f.filename)), 'master list plus a PDF per month: ' + files.map((f) => f.filename));
+  ok(files.every((f) => Buffer.from(f.content, 'base64').toString('latin1').startsWith('%PDF-1.4') && Buffer.from(f.content, 'base64').toString('latin1').trimEnd().endsWith('%%EOF')), 'attachments are PDF files');
+  ok(sec && sec.body.text.includes('OPEN'), 'open places show in the secretary list');
+  ok((await data()).config.sent.ministers === j.emailed && (await data()).config.parish === 'St. Joseph Parish', 'when it was sent is kept with the settings');
+  ok((await send({ action: 'sendschedule', from: soon(400), to: soon(420) }, 'secret')).status === 400, 'no Masses, nothing sent');
   globalThis.fetch = realFetch;
 }
 

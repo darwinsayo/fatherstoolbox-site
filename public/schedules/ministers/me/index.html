@@ -60,6 +60,9 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
 .news h3{font-weight:600;font-size:1.3rem;margin:0}
 .news .when{font-size:1rem;color:var(--ink-soft);font-style:italic;margin:0 0 .3rem}
 .news .body{white-space:pre-wrap;margin:0}
+.news .readbtn{margin-top:.7rem}
+.news .readmark{margin:.5rem 0 0;color:var(--ink-soft);font-size:1rem}
+.news article.seen .body{color:var(--ink-soft)}
 .mnav{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin:.6rem 0 0}
 .mnav span{font-weight:600;text-align:center}
 .mnav button{min-height:44px;padding:.3rem .9rem}
@@ -224,7 +227,7 @@ function render() {
   }
   const an = me.announcements || [];
   $("news").hidden = !an.length;
-  $("news").innerHTML = `<h2>Announcements</h2>` + an.map((a) => `<article><h3>${esc(a.title || "Announcement")}</h3><p class="when">${a.created ? esc(fmtDate(a.created.slice(0, 10))) : ""}</p><p class="body">${esc(a.text)}</p></article>`).join("");
+  $("news").innerHTML = `<h2>Announcements</h2>` + an.map((a) => `<article class="${a.read ? "seen" : ""}"><h3>${esc(a.title || "Announcement")}</h3><p class="when">${a.created ? esc(fmtDate(a.created.slice(0, 10))) : ""}</p><p class="body">${esc(a.text)}</p>${a.read ? `<p class="readmark">✓ You have read this</p>` : `<button type="button" class="readbtn" data-read="${esc(a.id)}">I’ve read this</button>`}</article>`).join("");
   $("hello").textContent = `Welcome, ${String(me.name || "").split(" ")[0] || "friend"}`;
   $("pending").hidden = me.status !== "pending";
   $("masses-card").hidden = me.status === "pending";
@@ -349,6 +352,12 @@ async function toggleAway(d) {
   try { me = await call("POST", { action: "update", away }); away = (me.away || []).map((a) => ({ ...a })); drawAway(); showDay(d); }
   catch (x) { away = before; drawAway(); showDay(d); $("detail").insertAdjacentHTML("beforeend", `<p class="err">${esc(x.status === 401 ? "Please log in again." : x.message)}</p>`); }
 }
+$("news").addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-read]"); if (!b) return;
+  b.disabled = true; b.textContent = "Saving…";
+  try { me = await call("POST", { action: "read", id: b.dataset.read }); render(); }
+  catch (x) { b.disabled = false; b.textContent = x.message + " Try again"; }
+});
 $("masses").addEventListener("click", (e) => { const b = e.target.closest("button[data-cx]"); if (!b) return; showDay(b.dataset.cx); $("detail").scrollIntoView({ behavior: "smooth", block: "center" }); });
 $("months").addEventListener("click", (e) => { const b = e.target.closest("button[data-d]"); if (b) showDay(b.dataset.d); });
 
