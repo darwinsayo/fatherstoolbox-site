@@ -2,7 +2,7 @@
 // Lets Extraordinary Ministers of Holy Communion and lectors offer to serve at upcoming Masses.
 //   GET   -> { parish, times: [{ key: "6-16:00", dow: 6, time: "16:00", title }] }
 //            The parish's regular Mass times. No names or contact details ever leave here.
-//   POST  { name, email, phone, password, roles: ["Host","Lector"], times: ["6-16:00", "0-09:00"], notes, website }
+//   POST  { name, email, phone, password, roles: ["Host","Lector"], times: ["6-16:00", "0-09:00"], freq: "often"|"weekly"|"twice"|"monthly", website }
 //         The email and password become the person's login for /schedules/ministers/me/; the reply logs them in.
 //         (picks: [{ mass, role }] for particular open Masses is also accepted.)
 //         -> saves one sign-up in the schedule's `signups`, for the coordinator to add from /schedules/ministers/.
@@ -16,6 +16,7 @@ const ROLES = ["Host", "Lector", "Homebound"];
 const DAYS_AHEAD = 70;
 const MAX_PENDING = 300;
 const PER_MINUTE = 20;
+const FREQS = ["often", "weekly", "twice", "monthly"];   // how often they would like to serve
 // Used until the coordinator sets the regular Mass times on the schedule page (same as the page's own default).
 const DEFAULT_RECURRING = [
   { dow: 6, time: "16:00", title: "Vigil Mass" },
@@ -114,7 +115,8 @@ export async function onRequestPost({ request, env }) {
     if (recent >= PER_MINUTE) return json({ error: "Many people are signing up right now. Please try again in a minute." }, 429);
     if (Object.keys(signups).length >= MAX_PENDING) return json({ error: "The sign-up list is full. Please contact the coordinator." }, 503);
     const id = "u-" + now.toString(36) + Math.random().toString(36).slice(2, 7);
-    signups[id] = { name, email, phone, roles: roles.length ? roles : [...new Set(picks.map((p) => p.role))], times, picks, notes, created: new Date(now).toISOString() };
+    const freq = FREQS.includes(body.freq) ? body.freq : "";
+    signups[id] = { name, email, phone, roles: roles.length ? roles : [...new Set(picks.map((p) => p.role))], times, freq, picks, notes, created: new Date(now).toISOString() };
     const text = JSON.stringify({ ...data, signups });
     if (text.length > MAX_TOTAL) return json({ error: "The sign-up list is full. Please contact the coordinator." }, 503);
     await save(env.RSVP_DB, SLUG, text);

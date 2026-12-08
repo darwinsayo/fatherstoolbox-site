@@ -93,6 +93,14 @@ button.primary[disabled]{opacity:.6;cursor:default}
     <p class="hint">Tick every Mass you could usually serve.</p>
     <div id="times" class="opts times"><p class="none">Loading the Mass times…</p></div>
 
+
+    <h2 style="margin-top:1.4rem">How often would you like to serve?</h2>
+    <div class="opts times">
+      <label class="tick"><input type="radio" name="freq" value="often"> As often as needed</label>
+      <label class="tick"><input type="radio" name="freq" value="weekly"> About once a week</label>
+      <label class="tick"><input type="radio" name="freq" value="twice"> About twice a month</label>
+      <label class="tick"><input type="radio" name="freq" value="monthly"> About once a month</label>
+    </div>
     <div class="hp" aria-hidden="true"><label>Website <input id="website" type="text" tabindex="-1" autocomplete="off"></label></div>
     <button class="primary" id="send" type="submit">Send my sign-up</button>
     <p class="err" id="err" role="alert"></p>
@@ -140,7 +148,7 @@ $("form").addEventListener("submit", async (e) => {
   err.textContent = ""; btn.disabled = true; btn.textContent = "Sending…";
   try {
     const r = await fetch("/api/schedules-signup", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: $("name").value, email: $("email").value, phone: $("phone").value, password: $("pw").value, roles, times, website: $("website").value }) });
+      body: JSON.stringify({ name: $("name").value, email: $("email").value, phone: $("phone").value, password: $("pw").value, roles, times, freq: (document.querySelector('input[name="freq"]:checked') || {}).value || "", website: $("website").value }) });
     const j = await r.json().catch(() => ({}));
     if (r.status === 409 && j.login) { err.innerHTML = `${esc(j.error)} <a href="/schedules/ministers/me/">Log in</a>`; btn.disabled = false; btn.textContent = "Send my sign-up"; return; }
     if (!r.ok) throw new Error(j.error || "Could not send your sign-up. Please try again.");

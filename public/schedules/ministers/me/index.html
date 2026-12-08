@@ -142,6 +142,14 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
       <p class="hint">The coordinator only schedules you at the times you tick.</p>
       <div id="times"></div>
 
+      <h2 style="margin-top:1.4rem">How often I would like to serve</h2>
+      <div id="freq">
+        <label class="tick"><input type="radio" name="freq" value="often"> As often as needed</label>
+        <label class="tick"><input type="radio" name="freq" value="weekly"> About once a week</label>
+        <label class="tick"><input type="radio" name="freq" value="twice"> About twice a month</label>
+        <label class="tick"><input type="radio" name="freq" value="monthly"> About once a month</label>
+      </div>
+
       <div id="awaybox">
         <h2 style="margin-top:1.4rem">Dates I am away</h2>
         <p class="hint">You won't be scheduled on these days.</p>
@@ -219,6 +227,7 @@ function render() {
   away = (me.away || []).map((a) => ({ ...a }));
   drawAway();
   $("phone").value = me.phone || "";
+  document.querySelectorAll('input[name="freq"]').forEach((r) => { r.checked = r.value === me.freq; });
   $("email").textContent = me.email || "";
   $("pname").textContent = me.name || "";
   $("proles").textContent = (me.roles || []).filter((r) => ROLE[r]).map((r) => ROLE[r]).join(", ") || "Not set yet";
@@ -367,7 +376,7 @@ $("prefs").addEventListener("submit", async (e) => {
   e.preventDefault();
   const btn = $("save"); btn.disabled = true; $("pok").textContent = $("perr").textContent = "";
   try {
-    me = await call("POST", { action: "update", phone: $("phone").value, avail: [...document.querySelectorAll('input[name="time"]:checked')].map((x) => x.value), away });
+    me = await call("POST", { action: "update", phone: $("phone").value, freq: (document.querySelector('input[name="freq"]:checked') || {}).value || "", avail: [...document.querySelectorAll('input[name="time"]:checked')].map((x) => x.value), away });
     render(); $("pok").textContent = "Saved.";
   } catch (x) { if (x.status === 401) showLogin("Please log in again."); else $("perr").textContent = x.message; }
   btn.disabled = false;

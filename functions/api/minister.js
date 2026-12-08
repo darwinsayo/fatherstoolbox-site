@@ -5,7 +5,7 @@
 //                                            status is "active" (on the roster), "pending" (sign-up not yet added) or "none".
 //   POST { action: "login", email, password }
 //   POST { action: "logout" }
-//   POST { action: "update", phone, avail: ["6-16:00"], away: [{ from, to }] }   (their own record only; each field optional)
+//   POST { action: "update", phone, avail: ["6-16:00"], freq, away: [{ from, to }] }   (their own record only; each field optional)
 //   POST { action: "cancel", mass, role }   gives up one of their places; tells the coordinator and emails
 //                                                    everyone available (Resend, RESEND_API_KEY; from SCHEDULE_FROM or CONTACT_FROM)
 //   POST { action: "take", mass, role }              takes an open place in their own role, first come first served
@@ -134,7 +134,7 @@ function page(data, email) {
   const base = { status: found.status, email, parish: clean(data.config && data.config.parish, 120), times: regularTimes(data) };
   if (found.status === "none") return base;
   const p = found.person;
-  const out = { ...base, name: p.name || "", phone: p.phone || "", roles: Array.isArray(p.roles) ? p.roles : [] };
+  const out = { ...base, name: p.name || "", phone: p.phone || "", roles: Array.isArray(p.roles) ? p.roles : [], freq: p.freq || "" };
   if (found.status === "pending") return { ...out, avail: Array.isArray(p.times) ? p.times : [], away: [], upcoming: [], open: [], today: today() };
   const from = today(), to = addDays(from, UPCOMING_DAYS);
   const upcoming = [], open = [];
@@ -227,10 +227,11 @@ async function update(db, email, body) {
   const has = (k) => Object.prototype.hasOwnProperty.call(body, k);
   const avail = [...new Set((Array.isArray(body.avail) ? body.avail : []).map(String))].filter((k) => allowed.has(k));
   const phone = clean(body.phone, 40);
+  const freq = ["often", "weekly", "twice", "monthly"].includes(body.freq) ? body.freq : "";
   const next = { ...data };
   if (found.status === "pending") {
     const u = found.person;
-    next.signups = { ...data.signups, [found.id]: { ...u, phone: has("phone") && phone ? phone : u.phone, times: has("avail") ? avail : u.times } };
+    next.signups = { ...data.signups, [found.id]: { ...u, phone: has("phone") && phone ? phone : u.phone, times: has("avail") ? avail : u.times, freq: has("freq") ? freq : u.freq } };
   } else {
     const away = (Array.isArray(body.away) ? body.away : []).slice(0, 60)
       .filter((a) => a && isDate(a.from) && (!a.to || (isDate(a.to) && a.to >= a.from)))
@@ -242,6 +243,7 @@ async function update(db, email, body) {
     if (has("avail")) person.avail = avail;
     if (has("away")) person.away = [...keep, ...away];
     if (has("phone")) person.phone = phone;
+    if (has("freq")) person.freq = freq;
     if (has("phone") && phone !== (p.phone || "")) person.contact = [p.login, phone].filter(Boolean).join(", ");
     next.servers = { ...data.servers, [found.id]: person };
   }

@@ -33,7 +33,7 @@ ok((await pub({ ...good, times: ['3-19:00'] })).status === 400, 'a time that is 
 r = await pub({ name: 'Bot', phone: '1', roles: ['Host'], times: ['6-16:00'], website: 'spam' });
 ok(r.status === 200, 'honeypot answers ok');
 
-r = await pub({ name: '  Ann   Lee ', phone: '555-0100', email: 'Ann@Example.com', password: 'longenough', roles: ['Host', 'Lector', 'Pope'], times: ['0-09:00', '6-16:00', '0-09:00', 'x'], notes: 'Away in January' });
+r = await pub({ name: '  Ann   Lee ', phone: '555-0100', email: 'Ann@Example.com', password: 'longenough', roles: ['Host', 'Lector', 'Pope'], freq: 'twice', times: ['0-09:00', '6-16:00', '0-09:00', 'x'], notes: 'Away in January' });
 ok(r.status === 200 && /ftb_minister=[0-9a-f]{64}; .*HttpOnly; Secure/.test(r.headers.get('set-cookie')), 'good sign-up saved and logged in');
 ok((await pub({ ...good, email: 'ann@example.com' })).status === 409, 'same email cannot sign up twice');
 j = await (await adminGet({ request: admin('GET'), env })).json();
@@ -41,6 +41,7 @@ const su = Object.values(j.data.signups);
 ok(su.length === 1, 'only one sign-up stored (bot dropped)');
 ok(su[0].name === 'Ann Lee' && su[0].phone === '555-0100' && su[0].email === 'ann@example.com' && !JSON.stringify(su[0]).includes('longenough'), 'name and contact kept');
 ok(su[0].roles.join() === 'Host,Lector', 'roles kept, unknown dropped');
+ok(su[0].freq === 'twice', 'how often kept');
 ok(su[0].times.join() === '0-09:00,6-16:00', 'times kept once each, unknown dropped');
 ok(j.data.servers['s-1'].name === 'Agnes Private', 'schedule untouched');
 

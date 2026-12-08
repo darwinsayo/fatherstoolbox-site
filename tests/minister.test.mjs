@@ -44,11 +44,11 @@ ok(!j.open.some((m) => m.date === sun && m.time === '09:00'), 'Sunday 9 not offe
 await admin({ ops: [{ kind: 'masses', id: 'm3', body: null }] });
 
 // she updates her own record only
-r = await act({ action: 'update', phone: '555-0199', avail: ['6-16:00', '0-09:00', 'bogus'], away: [{ from: d2, to: '' }, { from: 'x' }] }, c);
+r = await act({ action: 'update', freq: 'weekly', phone: '555-0199', avail: ['6-16:00', '0-09:00', 'bogus'], away: [{ from: d2, to: '' }, { from: 'x' }] }, c);
 j = await r.json();
 ok(r.status === 200 && j.phone === '555-0199' && j.avail.join() === '6-16:00,0-09:00' && j.away.length === 1, 'update saved: ' + JSON.stringify(j));
 let D = await data();
-ok(D.servers['s-ann'].phone === '555-0199' && D.servers['s-ann'].name === 'Ann Lee' && D.servers['s-ann'].roles.join() === 'Host,Lector', 'name and roles untouched');
+ok(D.servers['s-ann'].freq === 'weekly' && D.servers['s-ann'].phone === '555-0199' && D.servers['s-ann'].name === 'Ann Lee' && D.servers['s-ann'].roles.join() === 'Host,Lector', 'name and roles untouched');
 ok(D.servers['s-bob'].name === 'Bob Secret', 'others untouched');
 
 // saving only away days leaves the rest alone

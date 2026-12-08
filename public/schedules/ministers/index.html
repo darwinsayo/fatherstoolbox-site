@@ -197,6 +197,9 @@ const away=(s,d)=>(s.away||[]).some(a=>d>=a.from&&d<=(a.to||a.from));
 const qual=(s,r)=>(s.roles||[]).includes(r);
 const slotsOf=m=>Array.isArray(m.slots)?m.slots:[];
 const akey=(d,t)=>parse(d).getDay()+'-'+t;
+const FREQ={often:'As often as needed',weekly:'About once a week',twice:'About twice a month',monthly:'About once a month'};
+const FCAP={often:99,weekly:5,twice:2,monthly:1},FWT={often:3,weekly:2,twice:1,monthly:1};
+function monthLoad(){const o={};for(const m of masses())for(const x of slotsOf(m))if(x.sid){const k=x.sid+'|'+m.date.slice(0,7);o[k]=(o[k]||0)+1}return o}
 const alabel=k=>{if(k==='holy')return 'Holy days';const[d,t]=String(k).split('-');return DOW[+d]?DOW[+d].slice(0,3)+' '+fmtTime(t):''};
 const unavail=(s,m)=>{const a=s.avail;if(!Array.isArray(a)||!a.length)return false;const k=akey(m.date,m.time);if(cfg().recurring.some(r=>r.dow+'-'+r.time===k))return !a.includes(k);return m.type==='solemn'&&!a.includes('holy')};
 function roleLabels(sl){const tot={},n={};sl.forEach(x=>tot[x.role]=(tot[x.role]||0)+1);return sl.map(x=>{n[x.role]=(n[x.role]||0)+1;return (ROLES[x.role]||x.role)+(tot[x.role]>1?' '+n[x.role]:'')})}
@@ -204,6 +207,7 @@ function dayLoad(){const m={};for(const x of masses())for(const sl of slotsOf(x)
 function issues(m,i,dl){const sl=slotsOf(m)[i],s=S.servers[sl.sid];if(!sl.sid)return[];if(!s)return[['bad','Removed from roster']];const out=[];
  if(away(s,m.date))out.push(['bad','Away this day']);
  if(unavail(s,m))out.push(['warn','Not available at this time']);
+ if(s.freq&&FCAP[s.freq]<99){const n=masses(m.date.slice(0,7)+'-01',m.date.slice(0,7)+'-31').filter(x=>slotsOf(x).some(y=>y.sid===sl.sid)).length;if(n>FCAP[s.freq])out.push(['warn','More often than they asked'])}
  if(slotsOf(m).filter(x=>x.sid===sl.sid).length>1)out.push(['bad','Has two roles here']);
  if(s.active===false)out.push(['warn','Inactive']);
  if(!qual(s,sl.role))out.push(['warn','Not set for this station']);
@@ -220,13 +224,13 @@ let R={k:'14',from:today,to:addDays(today,13),open:false,find:''};
 function setRange(k){R.k=k;const y=+today.slice(0,4)-(today.slice(5)<'06'?1:0);if(k==='xmas'){R.from=`${y}-12-24`;R.to=baptism(y+1)}else if(k!=='custom'){R.from=today;R.to=addDays(today,+k-1)}}
 
 /* autofill */
-function autofill(from,to){const list=masses(from,to);const{c,last}=counts(from,to);const dl=dayLoad();const ss=servers().filter(s=>s.active!==false);const ch=[];let n=0;
+function autofill(from,to){const list=masses(from,to);const{c,last}=counts(from,to);const dl=dayLoad(),ml=monthLoad();const ss=servers().filter(s=>s.active!==false);const ch=[];let n=0;
  for(const m of list){const sl=JSON.parse(JSON.stringify(slotsOf(m)));let changed=false;
   const order=sl.map((x,i)=>i).sort((a,b)=>SCARCE.indexOf(sl[a].role)-SCARCE.indexOf(sl[b].role));
   for(const i of order){if(sl[i].sid)continue;const used=new Set(sl.map(x=>x.sid).filter(Boolean));
-   const cand=ss.filter(s=>qual(s,sl[i].role)&&!away(s,m.date)&&!unavail(s,m)&&!used.has(s.id)&&!((dl[m.date]||{})[s.id]))
-    .sort((a,b)=>(c[a.id]||0)-(c[b.id]||0)||String(last[a.id]||'').localeCompare(String(last[b.id]||''))||String(a.name).localeCompare(String(b.name)));
-   if(!cand.length)continue;const p=cand[0];sl[i].sid=p.id;c[p.id]=(c[p.id]||0)+1;(dl[m.date]||(dl[m.date]={}))[p.id]=1;changed=true;n++}
+   const cand=ss.filter(s=>qual(s,sl[i].role)&&!away(s,m.date)&&!unavail(s,m)&&!used.has(s.id)&&!((dl[m.date]||{})[s.id])&&(ml[s.id+'|'+m.date.slice(0,7)]||0)<(FCAP[s.freq]||99))
+    .sort((a,b)=>(c[a.id]||0)/(FWT[a.freq]||1)-(c[b.id]||0)/(FWT[b.freq]||1)||String(last[a.id]||'').localeCompare(String(last[b.id]||''))||String(a.name).localeCompare(String(b.name)));
+   if(!cand.length)continue;const p=cand[0];sl[i].sid=p.id;c[p.id]=(c[p.id]||0)+1;ml[p.id+'|'+m.date.slice(0,7)]=(ml[p.id+'|'+m.date.slice(0,7)]||0)+1;(dl[m.date]||(dl[m.date]={}))[p.id]=1;changed=true;n++}
   if(changed){const b={...S.masses[m.id],slots:sl};ch.push({kind:'masses',id:m.id,body:b})}}
  if(!n){toast('No open station could be filled. Check who serves which station and who is away.');return}
  change(ch,`Filled ${n} open station${n>1?'s':''}`)}
@@ -247,14 +251,14 @@ function vSignups(){const su=signups();if(!su.length)return '';
  return `<section class="box" style="margin-bottom:28px"><h2>New sign-ups</h2><p class="mute">From the online sign-up form. Add to schedule puts the person on the roster with the roles and Mass times they gave. Auto-fill then only places them at those times.</p>
  ${su.map(u=>`<div class="su"><div><b>${esc(u.name)}</b> <span class="tag">sent ${esc(fmtDate(String(u.created||'').slice(0,10)))}</span>
  <div class="tag">${esc([u.email,u.phone].filter(Boolean).join(' · '))}${(u.roles||[]).length?' · '+esc(u.roles.map(r=>ROLES[r]||r).join(', ')):''}</div>
- ${(u.times||[]).length?`<div class="tag">Available: ${esc(u.times.map(alabel).filter(Boolean).join(', '))}</div>`:''}
+ ${(u.times||[]).length?`<div class="tag">Available: ${esc(u.times.map(alabel).filter(Boolean).join(', '))}</div>`:''}${u.freq?`<div class="tag">Would like to serve: ${esc(FREQ[u.freq]||'')}</div>`:''}
  ${(u.picks||[]).length?`<ul>${u.picks.map(p=>`<li>${esc(fmtDate(p.date))}, ${esc(fmtTime(p.time))}: ${esc(ROLES[p.role]||p.role)}${stillOpen(p)?'':' <span class="flag warn">no longer open</span>'}</li>`).join('')}</ul>`:''}
  ${u.notes?`<p class="mnote">${esc(u.notes)}</p>`:''}</div>
  ${ro?'':`<div class="row"><button type="button" class="pri" data-act="addsu" data-u="${esc(u.id)}">Add to schedule</button><button type="button" data-act="dropsu" data-u="${esc(u.id)}">Dismiss</button></div>`}</div>`).join('')}</section>`}
 function addSignup(id){const u=S.signups[id];if(!u)return;const norm=x=>String(x||'').trim().toLowerCase();
  let sid=Object.keys(S.servers).find(k=>norm(S.servers[k].name)===norm(u.name));const contact=[u.email,u.phone].filter(Boolean).join(', ');const roles=(u.roles||[]).filter(r=>ROLES[r]);const times=(u.times||[]).map(String);let person;
- if(sid){const o=S.servers[sid];person={...o,login:o.login||String(u.email||'').toLowerCase(),phone:o.phone||u.phone||'',roles:[...new Set([...(o.roles||[]),...roles])],avail:times.length?times:(o.avail||[]),contact:o.contact||contact,notes:[o.notes,u.notes].filter(Boolean).join(' / ')}}
- else{sid='s-'+uid();person={name:String(u.name||'').slice(0,100),level:'Commissioned',login:String(u.email||'').toLowerCase(),phone:u.phone||'',roles,avail:times,contact,away:[],notes:u.notes||'',active:true}}
+ if(sid){const o=S.servers[sid];person={...o,login:o.login||String(u.email||'').toLowerCase(),phone:o.phone||u.phone||'',roles:[...new Set([...(o.roles||[]),...roles])],avail:times.length?times:(o.avail||[]),freq:u.freq||o.freq||'',contact:o.contact||contact,notes:[o.notes,u.notes].filter(Boolean).join(' / ')}}
+ else{sid='s-'+uid();person={name:String(u.name||'').slice(0,100),level:'Commissioned',login:String(u.email||'').toLowerCase(),phone:u.phone||'',roles,avail:times,freq:u.freq||'',contact,away:[],notes:u.notes||'',active:true}}
  const list=[{kind:'servers',id:sid,body:person}],touched={};let placed=0,missed=0;
  for(const p of u.picks||[]){const m=touched[p.mass]||(S.masses[p.mass]?JSON.parse(JSON.stringify(S.masses[p.mass])):null);if(!m){missed++;continue}
   const sl=slotsOf(m);if(sl.some(x=>x.sid===sid))continue;const i=sl.findIndex(x=>x.role===p.role&&!x.sid);if(i<0){missed++;continue}sl[i].sid=sid;touched[p.mass]=m;placed++}
@@ -290,7 +294,7 @@ function massCard(m,dl,ss,f){const sl=slotsOf(m),labs=roleLabels(sl),lc=LC[m.col
 function vServers(){const ss=servers(),{c,last}=counts(today,addDays(today,30));const next={};for(const m of masses(today))for(const x of slotsOf(m))if(x.sid&&!next[x.sid])next[x.sid]=m.date;
  const rows=ss.map(s=>`<tr><td><b>${esc(s.name)}</b>${s.sample?' <span class="tag">sample</span>':''}${s.active===false?' <span class="tag">inactive</span>':''}${s.login?' <span class="tag">has login</span>':''}${s.contact?`<div class="tag">${esc(s.contact)}</div>`:''}</td>
  <td>${esc(s.level||'')}</td><td><div class="chips">${(s.roles||[]).map(r=>`<span class="chip">${esc(ROLES[r]||r)}</span>`).join('')}</div></td>
- <td>${(s.avail||[]).length?esc(s.avail.map(alabel).filter(Boolean).join(', ')):'<span class="mute">Any</span>'}</td>
+ <td>${(s.avail||[]).length?esc(s.avail.map(alabel).filter(Boolean).join(', ')):'<span class="mute">Any</span>'}${s.freq?`<div class="tag">${esc(FREQ[s.freq]||'')}</div>`:''}</td>
  <td class="n">${c[s.id]||0}</td><td>${next[s.id]?esc(fmtDate(next[s.id])):'<span class="mute">None</span>'}</td><td>${last[s.id]?esc(fmtDate(last[s.id])):''}</td>
  <td><div class="chips">${(s.away||[]).filter(a=>(a.to||a.from)>=today).map(a=>`<span class="chip">${esc(fmtDate(a.from))}${a.to&&a.to!==a.from?' – '+esc(fmtDate(a.to)):''}</span>`).join('')}</div></td>
  <td>${ro?'':`<button type="button" class="link" data-act="editsrv" data-s="${esc(s.id)}">Edit</button>`}</td></tr>`).join('');
@@ -353,11 +357,12 @@ function srvDlg(id){const s=id?S.servers[id]:{name:'',level:'Commissioned',roles
  <label class="f">Contact (phone or email)<input name="contact" value="${esc(s.contact)}"></label>
  <div><b>Serves</b><div class="rc">${ROLE_ORDER.map(r=>`<label><input type="checkbox" name="role" value="${r}" style="min-height:0"${(s.roles||[]).includes(r)?' checked':''}> ${ROLES[r]}</label>`).join('')}</div></div>
  <div><b>Available for</b> <span class="mute">(none ticked means any time)</span><div class="rc">${[...cfg().recurring.map(r=>r.dow+'-'+r.time),'holy'].map(k=>{return `<label><input type="checkbox" name="avail" value="${esc(k)}" style="min-height:0"${(s.avail||[]).includes(k)?' checked':''}> ${esc(alabel(k))}</label>`}).join('')}</div></div>
+ <label class="f">How often they would like to serve<select name="freq"><option value="">No preference</option>${Object.entries(FREQ).map(([k,t])=>`<option value="${k}"${s.freq===k?' selected':''}>${t}</option>`).join('')}</select></label>
  <div><b>Away (can’t serve)</b><div class="chips" id="awl" style="margin:6px 0">${awHtml()}</div><div class="row"><label class="f">From<input type="date" id="awf"></label><label class="f">To (optional)<input type="date" id="awt"></label><button type="button" id="awadd">Add dates</button></div></div>
  <label class="f">Notes<input name="notes" value="${esc(s.notes)}" placeholder="e.g. Serves with spouse; prefers Sunday 10:30"></label>
  ${id&&mode==='api'?`<div class="lg"><b>Login for their own page</b><p class="mute" id="lgnow" style="margin:2px 0 6px">${s.login?`Logs in with ${esc(s.login)}. Set a new password here if they forget theirs.`:'No login yet. Give their email and a starting password, then tell them both.'}</p>
  <div class="row"><label class="f">Email<input type="email" id="lgemail" value="${esc(s.login||(String(s.contact||'').match(/[^\s,;]+@[^\s,;]+/)||[''])[0])}"></label><label class="f">${s.login?'New password':'Password'}<input type="text" id="lgpw" autocomplete="off" placeholder="8 characters or more"></label><button type="button" id="lgset">${s.login?'Set password':'Create login'}</button></div><p class="mute" id="lgmsg" role="status" style="margin:4px 0 0"></p></div>`:''}`,fd=>{const name=String(fd.get('name')||'').trim();if(!name)return false;
-  const body={...s,name,level:fd.get('level'),active:!!fd.get('active'),contact:String(fd.get('contact')||'').trim(),roles:fd.getAll('role'),avail:fd.getAll('avail'),away:aw,notes:String(fd.get('notes')||'').trim()};
+  const body={...s,name,level:fd.get('level'),active:!!fd.get('active'),contact:String(fd.get('contact')||'').trim(),roles:fd.getAll('role'),avail:fd.getAll('avail'),freq:String(fd.get('freq')||''),away:aw,notes:String(fd.get('notes')||'').trim()};
   change([{kind:'servers',id:id||'s-'+uid(),body}],id?'Minister updated':'Minister added');return true});
  if(id)$('#dextra').innerHTML='<button type="button" class="link" id="delsrv">Remove from roster</button>';
  $('#awadd').onclick=()=>{const f=$('#awf').value,t=$('#awt').value||f;if(!isDate(f))return;aw.push({from:f<=t?f:t,to:f<=t?t:f});aw.sort((a,b)=>a.from<b.from?-1:1);$('#awl').innerHTML=awHtml();$('#awf').value='';$('#awt').value=''};
