@@ -147,7 +147,7 @@ function page(data, email) {
     if (!m || !isDate(m.date) || m.date < from || m.date > to) continue;
     const slots = (Array.isArray(m.slots) ? m.slots : []).filter(Boolean);
     const base = { date: m.date, time: String(m.time || ""), title: clean(m.title, 120), type: String(m.type || "") };
-    for (const s of slots) if (s.sid === found.id) upcoming.push({ ...base, id: mid, role: s.role, notes: clean(m.notes, 300) });
+    for (const s of slots) if (s.sid === found.id) upcoming.push({ ...base, id: mid, role: s.role, notes: clean(m.notes, 300), readings: readingsUrl(m) });
     // Open places this person could take: their own roles, at Masses they are not already serving. Counts only, never names.
     if (!slots.some((s) => s.sid === found.id) && canMake(m) && !awayOn(p, m.date)) {
       const n = {};
@@ -313,6 +313,16 @@ export function eligibleFor(data, mid, role, exceptSid) {
   return out;
 }
 
+// The USCCB daily readings page for a Mass. An evening Mass on Saturday, on Christmas Eve, or named a Vigil
+// takes the next day's readings (the USCCB Christmas page then lists the Vigil, Night, Dawn and Day readings).
+export function readingsUrl(m) {
+  let d = m.date;
+  const evening = /^\d{2}:\d{2}$/.test(m.time || "") && m.time >= "14:00";
+  const wd = new Date(d + "T12:00:00Z").getUTCDay();
+  if (evening && (wd === 6 || d.slice(5) === "12-24" || /vigil/i.test(m.title || ""))) d = addDays(d, 1);
+  return `https://bible.usccb.org/bible/readings/${d.slice(5, 7)}${d.slice(8, 10)}${d.slice(2, 4)}.cfm`;
+}
+
 const ROLE_NAMES = { Host: "Extraordinary Minister (EMHC)", Lector: "Lector", Cup: "Precious Blood", Homebound: "Homebound visit" };
 function niceWhen(m) {
   const d = new Date(m.date + "T12:00:00Z");
@@ -446,7 +456,7 @@ export async function remindWeekend(env, origin, waitUntil, data, t) {
       `Dear ${String(s.name || "").split(" ")[0] || "friend"},`,
       "",
       "A reminder that you are serving this weekend:",
-      ...list.map((m) => { const w = niceWhen(m); return `  ${w.day}, ${w.time ? w.time + " " : ""}${m.title || "Mass"}: ${ROLE_NAMES[m.role] || m.role}${m.notes ? ` (${clean(m.notes, 200)})` : ""}`; }),
+      ...list.flatMap((m) => { const w = niceWhen(m); return [`  ${w.day}, ${w.time ? w.time + " " : ""}${m.title || "Mass"}: ${ROLE_NAMES[m.role] || m.role}${m.notes ? ` (${clean(m.notes, 200)})` : ""}`, ...(m.role === "Lector" ? [`    The readings: ${readingsUrl(m)}`] : [])]; }),
       "",
       "If you can no longer serve, please cancel on your page as soon as you can, so someone else can take your place:",
       `${origin}/schedules/ministers/me/`,

@@ -223,7 +223,7 @@ function render() {
   $("awaybox").hidden = me.status !== "active";
   const up = me.upcoming || [];
   drawCalendar();
-  $("masses").innerHTML = up.length ? up.slice(0, 6).map((m) => `<div class="mass"><div class="d">${esc(fmtDate(m.date))}<small>${esc(fmtTime(m.time))}</small></div><div>${esc(m.title || "Mass")}<span class="role">${esc(ROLE[m.role] || m.role)}</span>${m.notes ? `<div class="mnote">${esc(m.notes)}</div>` : ""}<div><button type="button" class="link" data-cx="${esc(m.date)}" style="font-size:1.05rem">Can’t make it?</button></div></div></div>`).join("")
+  $("masses").innerHTML = up.length ? up.slice(0, 6).map((m) => `<div class="mass"><div class="d">${esc(fmtDate(m.date))}<small>${esc(fmtTime(m.time))}</small></div><div>${esc(m.title || "Mass")}<span class="role">${esc(ROLE[m.role] || m.role)}</span>${m.notes ? `<div class="mnote">${esc(m.notes)}</div>` : ""}<div>${m.role === "Lector" && m.readings ? `<a href="${esc(m.readings)}" target="_blank" rel="noopener" style="font-size:1.05rem;margin-right:.8rem">The readings</a>` : ""}<button type="button" class="link" data-cx="${esc(m.date)}" style="font-size:1.05rem">Can’t make it?</button></div></div></div>`).join("")
     : '<p class="none">You are not scheduled for any Masses yet. They will show here as soon as the coordinator places you.</p>';
   if (up.length > 6) $("masses").innerHTML += `<p class="hint" style="margin-top:.4rem">and ${up.length - 6} more on the calendar above.</p>`;
   $("calrow").hidden = !up.length;
@@ -276,7 +276,7 @@ function showDay(d) {
   if (k < offset || k >= offset + 4) offset = Math.max(0, Math.min(MAX_OFFSET, k - (k % 4)));
   drawCalendar();
   const x = dayInfo(d), parts = [];
-  for (const m of x.serve) parts.push(`You serve as <b>${esc(ROLE[m.role] || m.role)}</b> at the ${esc(fmtTime(m.time))} ${esc(m.title || "Mass")}.`);
+  for (const m of x.serve) parts.push(`You serve as <b>${esc(ROLE[m.role] || m.role)}</b> at the ${esc(fmtTime(m.time))} ${esc(m.title || "Mass")}.${m.role === "Lector" && m.readings ? ` <a href="${esc(m.readings)}" target="_blank" rel="noopener">Read the readings</a>` : ""}`);
   if (x.away) parts.push(x.serve.length ? "You marked that you can’t serve this day. The coordinator will see it and find someone else." : "You marked that you can’t serve this day.");
   if (!x.serve.length) for (const m of x.open) parts.push(`${esc(fmtTime(m.time))} ${esc(m.title || "Mass")} needs ${m.count} ${esc(ROLE[m.role] || m.role)}${m.count === 1 ? "" : "s"}.`);
   if (!parts.length) parts.push("Nothing for you this day.");

@@ -152,10 +152,21 @@ await admin({ ops: [{ kind: 'masses', id: 'm1', body: { ...D.masses.m1, slots: [
   const wk = sent.filter((m) => m.subject.includes('weekend'));
   ok(res.weekend === 2 && wk.map((m) => m.to[0]).sort().join() === 'ann@example.com,ed@example.com', 'Friday: Ann and Ed, not Cy (Monday): ' + wk.map((m) => m.to[0]).join());
   const ann = wk.find((m) => m.to[0] === 'ann@example.com');
-  ok(ann && ann.text.includes('Saturday, March 6, 4:00 PM Vigil Mass') && ann.text.includes('Sunday, March 7, 9:00 AM Sunday Mass') && ann.text.includes('Bishop visiting'), 'Ann gets both Masses: ' + (ann && ann.text));
+  ok(wk.find((m) => m.to[0] === 'ed@example.com').text.includes('The readings: https://bible.usccb.org/bible/readings/030727.cfm'), 'lector email links the Sunday readings for the vigil');
+  ok(ann && !ann.text.includes('The readings') && ann.text.includes('Saturday, March 6, 4:00 PM Vigil Mass') && ann.text.includes('Sunday, March 7, 9:00 AM Sunday Mass') && ann.text.includes('Bishop visiting'), 'Ann gets both Masses: ' + (ann && ann.text));
   ok((await maybeRemind(e2, 'https://x', null, '2027-03-05')).weekend === 0, 'Friday email only once');
   await admin({ ops: ['wk1', 'wk2', 'wk3'].map((id) => ({ kind: 'masses', id, body: null })) });
   globalThis.fetch = realFetch;
+}
+
+// readings links (USCCB): the Saturday vigil and Christmas Eve evening take the next day's readings
+{
+  const { readingsUrl } = await import('../functions/api/minister.js');
+  ok(readingsUrl({ date: '2026-12-13', time: '09:00' }) === 'https://bible.usccb.org/bible/readings/121326.cfm', 'Sunday');
+  ok(readingsUrl({ date: '2026-12-12', time: '16:00', title: 'Vigil Mass' }) === 'https://bible.usccb.org/bible/readings/121326.cfm', 'Saturday vigil uses Sunday');
+  ok(readingsUrl({ date: '2026-12-12', time: '08:00' }) === 'https://bible.usccb.org/bible/readings/121226.cfm', 'Saturday morning uses Saturday');
+  ok(readingsUrl({ date: '2026-12-24', time: '16:00' }) === 'https://bible.usccb.org/bible/readings/122526.cfm', 'Christmas Eve uses Christmas');
+  ok(readingsUrl({ date: '2026-12-31', time: '17:00', title: 'Vigil of Mary, Mother of God' }) === 'https://bible.usccb.org/bible/readings/010127.cfm', 'holy day vigil');
 }
 
 // log out, wrong password, log in again
