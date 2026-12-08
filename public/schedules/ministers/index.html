@@ -159,7 +159,7 @@ function feasts(from){const out=[],y0=+from.slice(0,4);
 const S={config:null,servers:{},masses:{},signups:{},notices:{}};
 let db=null,mode='local',ro=false,dl=null,loaded={servers:false,masses:false,config:false};
 const LS='emhc-schedule-v1';
-const cfg=()=>{const c=S.config||{};return{parish:c.parish||'',presets:{...DEFAULT_CONFIG.presets,...(c.presets||{})},recurring:Array.isArray(c.recurring)?c.recurring:DEFAULT_CONFIG.recurring}};
+const cfg=()=>{const c=S.config||{};return{...c,parish:c.parish||'',presets:{...DEFAULT_CONFIG.presets,...(c.presets||{})},recurring:Array.isArray(c.recurring)?c.recurring:DEFAULT_CONFIG.recurring}};
 function lsLoad(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){S.config=j.config||null;S.servers=j.servers||{};S.masses=j.masses||{}}}catch(e){}}
 function lsSave(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 const q={};const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -309,7 +309,10 @@ function vMasses(){const c=cfg();const fs=feasts(today);
  <h2 style="margin-top:22px">Regular Mass times</h2><p class="mute">These are used when you create a run of Masses below.</p>
  <table class="stack"><thead><tr><th>Day</th><th>Time</th><th>Kind</th><th>Name</th><th></th></tr></thead><tbody>${c.recurring.map((r,i)=>`<tr><td>${DOW[r.dow]}</td><td>${esc(fmtTime(r.time))}</td><td>${esc(TYPES[r.type]||'')}</td><td>${esc(r.title||'')}</td><td>${ro?'':`<button type="button" class="link" data-act="delrec" data-i="${i}">Remove</button>`}</td></tr>`).join('')}</tbody></table>
  ${ro?'':`<div class="row" style="margin-top:12px"><label class="f">Day<select id="rdow">${DOW.map((d,i)=>`<option value="${i}">${d}</option>`).join('')}</select></label><label class="f">Time<input type="time" id="rtime" value="09:00"></label><label class="f">Kind<select id="rtype">${Object.entries(TYPES).map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select></label><label class="f">Name<input id="rtitle" placeholder="Sunday Mass"></label><button type="button" data-act="addrec">Add time</button></div>`}</section>
- <section class="box"><h2>Create Masses for a stretch of dates</h2><p class="mute">Adds every regular Mass between these dates. Masses already on the schedule are left alone.</p>
+ <section class="box"><h2>Current schedule</h2>${(()=>{const p=c.period||{};const due=isDate(p.to)?addDays(p.to,-14):'';return `<p class="mute">The four months you are scheduling now. Two weeks before it ends, every minister is emailed once to update their availability for the next one.</p>
+ <div class="row"><label class="f">From<input type="date" id="pfrom" value="${esc(p.from||'')}"${ro?' disabled':''}></label><label class="f">To<input type="date" id="pto" value="${esc(p.to||'')}"${ro?' disabled':''}></label>${ro?'':'<button type="button" data-act="setper">Save dates</button>'}</div>
+ <p class="mute">${due?(due<today&&p.to>=today?`The reminder is due now (it goes out within a day).`:p.to<today?'This schedule has ended. Set the next four months.':`Reminder email: ${esc(fmtDate(due))}, ${due.slice(0,4)}.`):'Not set yet. Creating a stretch of Masses below sets it.'}</p>`})()}
+ <h2 style="margin-top:22px">Create Masses for a stretch of dates</h2><p class="mute">Adds every regular Mass between these dates. Masses already on the schedule are left alone.</p>
  <div class="row"><label class="f">From<input type="date" id="gfrom" value="${today}"></label><label class="f">To<input type="date" id="gto" value="${fourMonths(today)}"></label></div>
  <div class="rc" style="margin:12px 0">${c.recurring.map((r,i)=>`<label><input type="checkbox" class="gr" value="${i}" style="min-height:0"${r.type==='weekday'?'':' checked'}> ${DOW[r.dow].slice(0,3)} ${esc(fmtTime(r.time))}</label>`).join('')}</div>
  ${ro?'':'<button type="button" class="pri" data-act="gen">Create these Masses</button>'}
@@ -406,6 +409,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  else if(a==='addsu')addSignup(b.dataset.u);
  else if(a==='dropsu'){const u=S.signups[b.dataset.u];if(u)change([{kind:'signups',id:b.dataset.u,body:null}],`Sign-up from ${u.name} dismissed`)}
  else if(a==='copysu')copy(SIGNUP_URL);
+ else if(a==='setper'){const f=$('#pfrom').value,t=$('#pto').value;if(!isDate(f)||!isDate(t)||t<f){toast('Choose a start and an end date.');return}const c=cfg();change([{kind:'config',id:'main',body:{...c,period:{from:f,to:t}}}],'Schedule dates saved')}
  else if(a==='dropcx')change([{kind:'notices',id:b.dataset.n,body:null}],'Notice dismissed');
  else if(a==='seecx'){const d=b.dataset.d;R.k='custom';R.from=d;R.to=d;R.open=false;render()}
  else if(a==='copyme')copy(ME_URL);
@@ -417,7 +421,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  else if(a==='delrec'){const c=cfg();change([{kind:'config',id:'main',body:{...c,recurring:c.recurring.filter((x,i)=>i!==+b.dataset.i)}}],'Mass time removed')}
  else if(a==='gen'){const c=cfg(),f=$('#gfrom').value,t=$('#gto').value,pick=[...document.querySelectorAll('.gr:checked')].map(x=>c.recurring[+x.value]);if(!isDate(f)||!isDate(t)||t<f||!pick.length)return;
   const l=[];for(let d=f;d<=t&&l.length<400;d=addDays(d,1)){const w=parse(d).getDay();for(const r of pick)if(r.dow===w&&!S.masses[mid(d,r.time)]&&!l.some(x=>x.id===mid(d,r.time)))l.push({kind:'masses',id:mid(d,r.time),body:newMass(d,r.time,r.type,r.title)})}
-  if(!l.length){toast('Those Masses are already on the schedule.');return}change(l,`${l.length} Masses created`)}
+  // Creating a stretch of Masses also sets (or extends) the current schedule period, which times the availability reminder.
+  const per=c.period&&isDate(c.period.to)&&c.period.to>=today?c.period:null,setPer=!per||t>per.to;
+  if(setPer)l.push({kind:'config',id:'main',body:{...c,period:{from:per&&per.from<f&&per.to>=addDays(f,-1)?per.from:f,to:t}}});
+  const nm=l.filter(x=>x.kind==='masses').length;if(!nm&&!setPer){toast('Those Masses are already on the schedule.');return}
+  change(l,nm?`${nm} Masses created`:'Schedule dates saved')}
  else if(a==='addfeast'){const f=feasts(today)[+b.dataset.i],t=$('#ft'+b.dataset.i).value;if(!f||!t)return;const id=mid(f[0],t);if(S.masses[id]){toast('There is already a Mass then.');return}
   change([{kind:'masses',id,body:newMass(f[0],t,'solemn',f[1].replace(/ \(.*\)$/,''),f[2])}],`${f[1].replace(/ \(.*\)$/,'')} added`)}
  else if(a==='editpreset')presetDlg(b.dataset.k);

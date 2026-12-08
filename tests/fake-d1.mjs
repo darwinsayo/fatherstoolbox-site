@@ -7,7 +7,7 @@ export function fakeD1() {
   const stmt = (sql, args = []) => ({
     first: async () => db.prepare(sql).get(...args) ?? null,
     all: async () => ({ results: db.prepare(sql).all(...args) }),
-    run: async () => { db.prepare(sql).run(...args); return { success: true }; },
+    run: async () => { const r = db.prepare(sql).run(...args); return { success: true, meta: { changes: Number(r.changes) } }; },
   });
   return { prepare: (sql) => ({ ...stmt(sql), bind: (...a) => stmt(sql, a) }), raw: db };
 }

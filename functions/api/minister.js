@@ -22,7 +22,8 @@ const COOKIE = "ftb_minister";
 const SESSION_DAYS = 30;
 const ITER = 100000;               // the most Workers' PBKDF2 allows
 const MAX_FAILS = 10;              // wrong passwords in a row before a 15-minute pause
-const UPCOMING_DAYS = 125;          // four months of calendar on their page
+const UPCOMING_DAYS = 550;          // their calendar can be paged well past the current four months
+const REMIND_DAYS = 14;             // the availability reminder goes out this long before the schedule ends
 const DEFAULT_RECURRING = [
   { dow: 6, time: "16:00", title: "Vigil Mass" },
   { dow: 0, time: "09:00", title: "Sunday Mass" },
@@ -159,8 +160,9 @@ function page(data, email) {
   return { ...out, phone: p.phone || p.contact || "", avail: Array.isArray(p.avail) ? p.avail : [], away: (Array.isArray(p.away) ? p.away : []).filter((a) => (a.to || a.from) >= from), today: from, upcoming, open };
 }
 
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet({ request, env, waitUntil }) {
   if (!env.RSVP_DB) return json({ error: "Logins are not set up yet." }, 503);
+  try { await maybeRemind(env, new URL(request.url).origin, waitUntil); } catch (err) { console.error("reminder check failed", err); }
   try {
     const email = await sessionEmail(env.RSVP_DB, request);
     if (!email) return json({ error: "Please log in." }, 401);
@@ -385,6 +387,115 @@ async function take(db, email, body) {
   };
   await save(db, SLUG, JSON.stringify(next));
   return json(page(next, email));
+}
+
+// The current schedule period (config.period { from, to }, set on the schedule page). Two weeks before it
+// ends, every active minister with an email is asked once to update their availability for the next one.
+// Called from the public GETs (and so by the daily GitHub Actions wake-up, .github/workflows/schedule-reminder.yml).
+export async function maybeRemind(env, origin, waitUntil, t = today()) {
+  const db = env.RSVP_DB;
+  if (!db || !env.RESEND_API_KEY) return { sent: 0, why: "email not set up" };
+  const { data } = await load(db, SLUG);
+  const weekend = await remindWeekend(env, origin, waitUntil, data, t);
+  const out = await remindAvailability(env, origin, waitUntil, data, t);
+  return { ...out, weekend };
+}
+
+// Records that a reminder went out; only the first caller for a key gets true, so each is sent once.
+async function claim(db, key) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS schedule_reminders (slug TEXT NOT NULL, period_to TEXT NOT NULL, sent_at TEXT NOT NULL DEFAULT (datetime('now')), sent INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (slug, period_to))").run();
+  const r = await db.prepare("INSERT INTO schedule_reminders (slug, period_to) VALUES (?, ?) ON CONFLICT DO NOTHING").bind(SLUG, key).run();
+  return !!(r && r.meta && r.meta.changes === 1);
+}
+
+async function remindAvailability(env, origin, waitUntil, data, t) {
+  const db = env.RSVP_DB;
+  const p = data.config && data.config.period;
+  if (!p || !isDate(p.to)) return { sent: 0, why: "no period" };
+  if (t < addDays(p.to, -REMIND_DAYS) || t > p.to) return { sent: 0, why: "not due" };
+  if (!(await claim(db, p.to))) return { sent: 0, why: "already sent" };
+  const who = [];
+  for (const s of Object.values(data.servers || {})) {
+    if (!s || s.active === false || s.sample) continue;
+    const email = emailOf(s);
+    if (validEmail(email) && !who.some((w) => w.email === email)) who.push({ name: s.name || "", email });
+  }
+  const sending = sendReminders(env, origin, data, p, who);
+  if (waitUntil) waitUntil(sending.catch((e) => console.error("reminder failed", e))); else await sending;
+  return { sent: who.length };
+}
+
+// Every Friday: each person serving on Saturday or Sunday gets one email listing their Masses that weekend.
+export async function remindWeekend(env, origin, waitUntil, data, t) {
+  if (new Date(t + "T12:00:00Z").getUTCDay() !== 5) return 0;
+  const days = [addDays(t, 1), addDays(t, 2)];
+  const mine = {};
+  for (const [mid, m] of Object.entries(data.masses || {})) {
+    if (!m || !days.includes(m.date)) continue;
+    for (const s of m.slots || []) if (s && s.sid && data.servers[s.sid]) (mine[s.sid] ||= []).push({ mid, ...m, role: s.role });
+  }
+  const who = Object.entries(mine).map(([sid, list]) => ({ s: data.servers[sid], list: list.sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : 1)) }))
+    .filter((x) => !x.s.sample && validEmail(emailOf(x.s)));
+  if (!who.length || !(await claim(env.RSVP_DB, "weekend:" + t))) return 0;
+  const from = env.SCHEDULE_FROM || env.CONTACT_FROM || "Father's Tool Box <hello@fatherstoolbox.com>";
+  const parish = clean(data.config && data.config.parish, 120);
+  const emails = who.map(({ s, list }) => ({
+    from, to: [emailOf(s)],
+    subject: list.length === 1 ? `You are serving this weekend: ${niceWhen(list[0]).day}` : "You are serving this weekend",
+    text: [
+      `Dear ${String(s.name || "").split(" ")[0] || "friend"},`,
+      "",
+      "A reminder that you are serving this weekend:",
+      ...list.map((m) => { const w = niceWhen(m); return `  ${w.day}, ${w.time ? w.time + " " : ""}${m.title || "Mass"}: ${ROLE_NAMES[m.role] || m.role}${m.notes ? ` (${clean(m.notes, 200)})` : ""}`; }),
+      "",
+      "If you can no longer serve, please cancel on your page as soon as you can, so someone else can take your place:",
+      `${origin}/schedules/ministers/me/`,
+      "",
+      "Thank you for your service.",
+      "",
+      parish ? `${parish} · Extraordinary Ministers and Lectors` : "Extraordinary Ministers and Lectors",
+    ].join("\n"),
+  }));
+  const sending = (async () => {
+    for (let i = 0; i < emails.length; i += 100) {
+      const res = await fetch("https://api.resend.com/emails/batch", { method: "POST", headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(emails.slice(i, i + 100)) });
+      if (!res.ok) console.error("Resend batch error", res.status, await res.text());
+    }
+  })();
+  if (waitUntil) waitUntil(sending.catch((e) => console.error("weekend reminder failed", e))); else await sending;
+  return emails.length;
+}
+
+async function sendReminders(env, origin, data, p, who) {
+  const from = env.SCHEDULE_FROM || env.CONTACT_FROM || "Father's Tool Box <hello@fatherstoolbox.com>";
+  const parish = clean(data.config && data.config.parish, 120);
+  const nice = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const nextFrom = addDays(p.to, 1);
+  const link = `${origin}/schedules/ministers/me/`;
+  for (let i = 0; i < who.length; i += 100) {
+    const batch = who.slice(i, i + 100).map((w) => ({
+      from, to: [w.email],
+      subject: "Please update your availability for the next schedule",
+      text: [
+        `Dear ${w.name.split(" ")[0] || "friend"},`,
+        "",
+        `The current schedule ends on ${nice(p.to)}. The next one starts on ${nice(nextFrom)}, and it will be made soon.`,
+        "",
+        "Please log in to your page, mark any days you can't serve, and check your Mass times and how often you would like to serve:",
+        link,
+        "",
+        "Thank you for your service.",
+        "",
+        parish ? `${parish} · Extraordinary Ministers and Lectors` : "Extraordinary Ministers and Lectors",
+      ].join("\n"),
+    }));
+    const res = await fetch("https://api.resend.com/emails/batch", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify(batch),
+    });
+    if (!res.ok) console.error("Resend batch error", res.status, await res.text());
+  }
 }
 
 async function adminSetPassword(request, env, body) {

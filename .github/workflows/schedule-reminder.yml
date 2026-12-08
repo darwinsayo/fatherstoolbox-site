@@ -1,0 +1,14 @@
+# Wakes the site once a day so the Extraordinary Ministers and Lectors availability reminder goes out on time,
+# even on a day nobody opens the schedule. The site decides whether a reminder is due (two weeks before the
+# current schedule ends) and sends it only once; this just asks for the public list of Mass times.
+name: Schedule reminder wake-up
+on:
+  schedule:
+    - cron: "15 13 * * *"   # 8:15 AM Eastern (9:15 in summer)
+  workflow_dispatch:
+permissions: {}
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS --retry 3 -o /dev/null https://fatherstoolbox.com/api/schedules-signup

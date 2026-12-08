@@ -55,6 +55,9 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
 .wait{border-top-color:var(--rubric)}
 .out{font-size:1.1rem}
 [hidden]{display:none!important}
+.mnav{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin:.6rem 0 0}
+.mnav span{font-weight:600;text-align:center}
+.mnav button{min-height:44px;padding:.3rem .9rem}
 .months{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:1.2rem 1.4rem;margin:.6rem 0 .4rem}
 .month h3{font-weight:600;font-size:1.15rem;margin:0 0 .3rem;text-align:center}
 .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
@@ -114,7 +117,8 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
 
     <section class="card" id="masses-card">
       <h2>My calendar</h2>
-      <p class="hint">Tap any day to see its Mass or to mark that you can’t serve. It saves straight away.</p>
+      <p class="hint">Tap any day to see its Mass or to mark that you can’t serve. It saves straight away. Use Later to mark days further ahead.</p>
+      <div class="mnav"><button type="button" id="mprev" aria-label="Earlier months">‹ Earlier</button><span id="mrange"></span><button type="button" id="mnext" aria-label="Later months">Later ›</button></div>
       <div class="months" id="months"></div>
       <ul class="legend" aria-label="What the marks mean">
         <li><span class="k serve">8</span> I am serving</li>
@@ -236,7 +240,10 @@ function render() {
 // Four small months from this one (the parish schedules four months at a time). Serving days are filled circles, open days dashed gold rings, away days struck through.
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const isAway = (d) => away.some((a) => d >= a.from && d <= (a.to || a.from));
-let selected = "";
+let selected = "", offset = 0;
+const MAX_OFFSET = 14; // about a year and a half ahead
+$("mprev").addEventListener("click", () => { offset = Math.max(0, offset - 4); drawCalendar(); });
+$("mnext").addEventListener("click", () => { offset = Math.min(MAX_OFFSET, offset + 4); drawCalendar(); });
 function dayInfo(d) {
   const serve = (me.upcoming || []).filter((m) => m.date === d), open = (me.open || []).filter((m) => m.date === d);
   return { serve, open, away: isAway(d) };
@@ -244,7 +251,10 @@ function dayInfo(d) {
 function drawCalendar() {
   const t = me.today || ymd(new Date()), start = parse(t.slice(0, 8) + "01");
   let html = "";
-  for (let k = 0; k < 4; k++) {
+  const a = new Date(start.getFullYear(), start.getMonth() + offset, 1), z = new Date(start.getFullYear(), start.getMonth() + offset + 3, 1);
+  $("mrange").textContent = `${MON[a.getMonth()]} ${a.getFullYear()} to ${MON[z.getMonth()]} ${z.getFullYear()}`;
+  $("mprev").disabled = offset <= 0; $("mnext").disabled = offset >= MAX_OFFSET;
+  for (let k = offset; k < offset + 4; k++) {
     const first = new Date(start.getFullYear(), start.getMonth() + k, 1), days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
     let cells = ["S", "M", "T", "W", "T", "F", "S"].map((w) => `<span class="wd" aria-hidden="true">${w}</span>`).join("");
     for (let i = 0; i < first.getDay(); i++) cells += "<span></span>";
@@ -261,7 +271,10 @@ function drawCalendar() {
   $("months").innerHTML = html;
 }
 function showDay(d) {
-  selected = d; drawCalendar();
+  selected = d;
+  const t0 = parse((me.today || ymd(new Date())).slice(0, 8) + "01"), dd = parse(d), k = (dd.getFullYear() - t0.getFullYear()) * 12 + dd.getMonth() - t0.getMonth();
+  if (k < offset || k >= offset + 4) offset = Math.max(0, Math.min(MAX_OFFSET, k - (k % 4)));
+  drawCalendar();
   const x = dayInfo(d), parts = [];
   for (const m of x.serve) parts.push(`You serve as <b>${esc(ROLE[m.role] || m.role)}</b> at the ${esc(fmtTime(m.time))} ${esc(m.title || "Mass")}.`);
   if (x.away) parts.push(x.serve.length ? "You marked that you can’t serve this day. The coordinator will see it and find someone else." : "You marked that you can’t serve this day.");

@@ -9,7 +9,7 @@
 // Nothing is put on the schedule until the coordinator adds it.
 
 import { MINISTRIES, MAX_TOTAL, load, save } from "./schedules.js";
-import { accountExists, findPerson, normEmail, setPassword, startSession, PASSWORD_MIN } from "./minister.js";
+import { accountExists, findPerson, normEmail, setPassword, startSession, PASSWORD_MIN, maybeRemind } from "./minister.js";
 
 const SLUG = MINISTRIES.ministers;
 const ROLES = ["Host", "Lector", "Homebound"];
@@ -68,8 +68,10 @@ export function regularTimes(data) {
   return out;
 }
 
-export async function onRequestGet({ env }) {
+export async function onRequestGet({ request, env, waitUntil }) {
   if (!env.RSVP_DB) return json({ error: "Sign-ups are not set up yet." }, 503);
+  // Also the daily wake-up for the availability reminder (see .github/workflows/schedule-reminder.yml).
+  try { await maybeRemind(env, request ? new URL(request.url).origin : "https://fatherstoolbox.com", waitUntil); } catch (err) { console.error("reminder check failed", err); }
   try {
     const { data } = await load(env.RSVP_DB, SLUG);
     return json({ parish: clean(data.config && data.config.parish, 120), times: regularTimes(data) });

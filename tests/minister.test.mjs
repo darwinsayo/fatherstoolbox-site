@@ -113,6 +113,51 @@ await admin({ ops: [{ kind: 'masses', id: 'm1', body: { ...D.masses.m1, slots: [
   ok(availableFor(['holy'], { date: '2026-12-12', time: '16:00', type: 'sunday' }, reg) === false, 'regular time still needs that time');
 }
 
+// availability reminder: once, two weeks before the schedule ends, to active ministers with an email
+{
+  const { maybeRemind } = await import('../functions/api/minister.js');
+  const sent = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { sent.push(JSON.parse(init.body)); return new Response('{}', { status: 200 }); };
+  const e2 = { ...env, RESEND_API_KEY: 'k' };
+  await admin({ ops: [{ kind: 'config', body: { period: { from: soon(-100), to: soon(30) } } }] });
+  ok((await maybeRemind(e2, 'https://x')).why === 'not due', 'not due a month out');
+  await admin({ ops: [{ kind: 'config', body: { period: { from: soon(-100), to: soon(10) } } }] });
+  let res = await maybeRemind(e2, 'https://x');
+  const to = sent.flat().map((m) => m.to[0]).sort();
+  ok(res.sent >= 3 && to.includes('ann@example.com') && to.includes('cy@example.com') && to.includes('di@example.com'), 'reminder to everyone with an email: ' + to.join());
+  ok(sent.flat().every((m) => m.text.includes('https://x/schedules/ministers/me/') && m.to.length === 1), 'one email each, with the link');
+  ok((await maybeRemind(e2, 'https://x')).why === 'already sent', 'only once');
+  await admin({ ops: [{ kind: 'config', body: { period: { from: soon(-100), to: soon(-3) } } }] });
+  ok((await maybeRemind(e2, 'https://x')).why === 'not due', 'not after it ended');
+  ok((await maybeRemind(env, 'https://x')).why === 'email not set up', 'nothing without Resend');
+  globalThis.fetch = realFetch;
+}
+
+// Friday email to everyone serving that weekend
+{
+  const { maybeRemind } = await import('../functions/api/minister.js');
+  const sent = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { sent.push(...JSON.parse(init.body)); return new Response('{}', { status: 200 }); };
+  const e2 = { ...env, RESEND_API_KEY: 'k' };
+  await admin({ ops: [
+    { kind: 'masses', id: 'wk1', body: { date: '2027-03-06', time: '16:00', title: 'Vigil Mass', slots: [{ role: 'Host', sid: 's-ann' }, { role: 'Lector', sid: 's-ed' }, { role: 'Host', sid: '' }] } },
+    { kind: 'masses', id: 'wk2', body: { date: '2027-03-07', time: '09:00', title: 'Sunday Mass', notes: 'Bishop visiting', slots: [{ role: 'Host', sid: 's-ann' }] } },
+    { kind: 'masses', id: 'wk3', body: { date: '2027-03-08', time: '09:00', title: 'Monday Mass', slots: [{ role: 'Host', sid: 's-cy' }] } },
+  ] });
+  let res = await maybeRemind(e2, 'https://x', null, '2027-03-04');
+  ok(res.weekend === 0 && !sent.some((m) => m.subject.includes('weekend')), 'nothing on a Thursday');
+  res = await maybeRemind(e2, 'https://x', null, '2027-03-05');
+  const wk = sent.filter((m) => m.subject.includes('weekend'));
+  ok(res.weekend === 2 && wk.map((m) => m.to[0]).sort().join() === 'ann@example.com,ed@example.com', 'Friday: Ann and Ed, not Cy (Monday): ' + wk.map((m) => m.to[0]).join());
+  const ann = wk.find((m) => m.to[0] === 'ann@example.com');
+  ok(ann && ann.text.includes('Saturday, March 6, 4:00 PM Vigil Mass') && ann.text.includes('Sunday, March 7, 9:00 AM Sunday Mass') && ann.text.includes('Bishop visiting'), 'Ann gets both Masses: ' + (ann && ann.text));
+  ok((await maybeRemind(e2, 'https://x', null, '2027-03-05')).weekend === 0, 'Friday email only once');
+  await admin({ ops: ['wk1', 'wk2', 'wk3'].map((id) => ({ kind: 'masses', id, body: null })) });
+  globalThis.fetch = realFetch;
+}
+
 // log out, wrong password, log in again
 await act({ action: 'logout' }, c);
 ok((await me(c)).status === 401, 'logged out');
