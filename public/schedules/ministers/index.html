@@ -91,7 +91,7 @@ dialog h2{font-size:28px}
 .rc input[type=number]{width:70px}
 .home{color:var(--bandink);opacity:.8;text-decoration:none;font-variant-caps:all-small-caps;letter-spacing:.12em;font-size:17px}
 .gate{max-width:480px;margin:0 auto;display:grid;gap:14px;background:var(--card);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:3px;padding:22px}.gerr{color:var(--bad);font-style:italic;min-height:1.4em;margin:0}
-.lg{border-top:1px solid var(--line);padding-top:10px}.su{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:start;border-top:1px solid var(--line);padding:12px 0}.su ul{margin:4px 0;padding-left:20px}
+.ann.old{opacity:.65}.lg{border-top:1px solid var(--line);padding-top:10px}.su{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:start;border-top:1px solid var(--line);padding:12px 0}.su ul{margin:4px 0;padding-left:20px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;gap:12px;align-items:center;z-index:9;max-width:92vw}
 #toast button{min-height:36px;padding:4px 12px;background:transparent;color:inherit;border-color:currentColor}
 .scroll{overflow-x:auto}
@@ -105,7 +105,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <header class="band"><div class="wrap">
   <a class="home" href="/">Father&rsquo;s Tool Box</a>
   <div class="top"><div><h1 id="pname">Extraordinary Ministers and Lectors</h1><div class="sub">Schedule for Masses and homebound visits</div></div><div id="status">Loading…</div></div>
-  <nav aria-label="Sections"><a href="#schedule">Schedule</a><a href="#servers">Ministers</a><a href="#masses">Masses &amp; times</a><a href="#share">Print &amp; share</a></nav>
+  <nav aria-label="Sections"><a href="#schedule">Schedule</a><a href="#servers">Ministers</a><a href="#masses">Masses &amp; times</a><a href="#news">Announcements</a><a href="#share">Print &amp; share</a></nav>
 </div></header>
 <section id="gate" class="band"><form id="gform" class="box gate"><h2>Enter the password</h2><p class="mute">This schedule is private. Type the password you were given for the parish tools.</p><label class="f">Password<input id="pw" type="password" autocomplete="current-password" required></label><button type="submit" class="pri">Open the schedule</button><p id="gerr" class="gerr" role="alert"></p></form></section>
 <main class="band" id="main" hidden><div class="wrap" id="view"></div></main>
@@ -156,7 +156,7 @@ function feasts(from){const out=[],y0=+from.slice(0,4);
  const end=addDays(from,380);return out.filter(f=>f[0]>=from&&f[0]<=end).sort((a,b)=>a[0]<b[0]?-1:1)}
 
 /* state & storage */
-const S={config:null,servers:{},masses:{},signups:{},notices:{}};
+const S={config:null,servers:{},masses:{},signups:{},notices:{},announcements:{}};
 let db=null,mode='local',ro=false,dl=null,loaded={servers:false,masses:false,config:false};
 const LS='emhc-schedule-v1';
 const cfg=()=>{const c=S.config||{};return{...c,parish:c.parish||'',presets:{...DEFAULT_CONFIG.presets,...(c.presets||{})},recurring:Array.isArray(c.recurring)?c.recurring:DEFAULT_CONFIG.recurring}};
@@ -169,7 +169,7 @@ function fail(err){const c=err&&err.code;if(c==='invalid_argument'||c==='not_gra
 function ref(kind,id){return kind==='config'?db.doc('config/main'):db.doc(kind+'/'+id)}
 const API='/api/schedules?m=ministers',PW_KEY='ftb.schedules.pw';let pw='',pending=[],ptimer=null,saving=false,stamp=null;
 async function api(method,body){const r=await fetch(API,{method,headers:{'x-admin-password':pw,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});let j={};try{j=await r.json()}catch(e){}if(!r.ok){const e=new Error(j.error||'Could not reach the site. Check your connection.');e.status=r.status;throw e}return j}
-function take(j){const d=j.data||{};S.config=d.config||null;S.servers=d.servers||{};S.masses=d.masses||{};S.signups=d.signups||{};S.notices=d.notices||{};stamp=j.updated_at||null}
+function take(j){const d=j.data||{};S.config=d.config||null;S.servers=d.servers||{};S.masses=d.masses||{};S.signups=d.signups||{};S.notices=d.notices||{};S.announcements=d.announcements||{};stamp=j.updated_at||null}
 function apply(kind,id,body){if(kind==='config')S.config=body;else if(body)S[kind][id]=body;else delete S[kind][id];
  pending=pending.filter(o=>!(o.kind===kind&&o.id===id));pending.push({kind,id,body});clearTimeout(ptimer);ptimer=setTimeout(flush,400);status('Saving…')}
 async function flush(){if(saving||!pending.length)return;saving=true;const ops=pending;pending=[];
@@ -240,7 +240,7 @@ function autofill(from,to){const list=masses(from,to);const{c,last}=counts(from,
 /* views */
 function nav(){const h=location.hash.slice(1)||'schedule';document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+h));return h}
 function render(){const v=nav();$('#pname').textContent=cfg().parish?cfg().parish+': Extraordinary Ministers and Lectors':'Extraordinary Ministers and Lectors';
- const html=v==='servers'?vServers():v==='masses'?vMasses():v==='share'?vShare():vSchedule();
+ const html=v==='servers'?vServers():v==='masses'?vMasses():v==='share'?vShare():v==='news'?vNews():vSchedule();
  const ae=document.activeElement,aid=ae&&ae.id,pos=ae&&ae.type==='search'?ae.selectionStart:null,sx=scrollX,sy=scrollY;$('#view').innerHTML=html;const ne=aid&&document.getElementById(aid);if(ne&&!dlg.open){ne.focus();if(pos!=null)try{ne.setSelectionRange(pos,pos)}catch(e){}}scrollTo(sx,sy)}
 
 function rangeCtl(){return `<label class="f">Show<select id="rk">${Object.entries(RANGES).map(([k,t])=>`<option value="${k}"${R.k===k?' selected':''}>${t}</option>`).join('')}</select></label>
@@ -268,6 +268,21 @@ function addSignup(id){const u=S.signups[id];if(!u)return;const norm=x=>String(x
  change(list,`${person.name} added${placed?`, ${placed} place${placed>1?'s':''} filled`:''}${missed?`; ${missed} already taken`:''}`)}
 const notices=()=>Object.entries(S.notices||{}).map(([id,n])=>({...n,id})).sort((a,b)=>String(a.created).localeCompare(String(b.created)));
 function vNotices(){return notices().map(n=>n.kind==='take'?`<div class="note"><span><b>${esc(n.name)}</b> took the open ${esc(ROLES[n.role]||n.role)} place at the ${esc(fmtTime(n.time))} ${esc(n.title||'Mass')} on ${esc(fmtDate(n.date))}.</span>${ro?'':`<span class="row"><button type="button" data-act="seecx" data-d="${esc(n.date)}">Show that day</button><button type="button" data-act="dropcx" data-n="${esc(n.id)}">Dismiss</button></span>`}</div>`:`<div class="note cx"><span><b>${esc(n.name)}</b> cancelled ${esc(ROLES[n.role]||n.role)} at the ${esc(fmtTime(n.time))} ${esc(n.title||'Mass')} on ${esc(fmtDate(n.date))}${n.short?' <span class="flag bad">short notice</span>':''}. The place is open again${n.told?`, and ${n.told} ${n.told===1?'minister':'ministers'} free then ${n.told===1?'was':'were'} emailed`:''}.</span>${ro?'':`<span class="row"><button type="button" data-act="seecx" data-d="${esc(n.date)}">Show that day</button><button type="button" data-act="dropcx" data-n="${esc(n.id)}">Dismiss</button></span>`}</div>`).join('')}
+const news=()=>Object.entries(S.announcements||{}).map(([id,a])=>({...a,id})).sort((a,b)=>String(b.created).localeCompare(String(a.created)));
+function vNews(){const list=news();
+ return `${ro?'':`<section class="box" style="margin-bottom:28px"><h2>New announcement</h2><p class="mute">Shows at the top of every minister’s own page until the date you choose. You can also email it to everyone.</p>
+ <label class="f">Title<input id="ntitle" maxlength="150" placeholder="e.g. Training for new lectors"></label>
+ <label class="f">Message<textarea id="ntext" maxlength="4000" style="min-height:140px" placeholder="What everyone should know"></textarea></label>
+ <div class="row"><label class="f">Show until (optional)<input type="date" id="nuntil" value="${addDays(today,30)}"></label><label class="row" style="align-items:center;gap:6px;min-height:44px"><input type="checkbox" id="nmail" style="min-height:0"${mode==='api'?'':' disabled'}> Also email it to every minister</label></div>
+ <div class="row" style="margin-top:10px"><button type="button" class="pri" data-act="postnews">Post announcement</button></div></section>`}
+ <h2 style="font-size:32px">Announcements</h2>
+ ${list.length?list.map(a=>`<article class="box ann${a.until&&a.until<today?' old':''}" style="margin-top:14px"><div class="bar" style="margin:0"><h3 style="margin:0">${esc(a.title||'Announcement')}</h3>${ro?'':`<div class="row">${a.emailed?'':`<button type="button" data-act="mailnews" data-n="${esc(a.id)}"${mode==='api'?'':' disabled'}>Email it</button>`}<button type="button" class="link" data-act="delnews" data-n="${esc(a.id)}">Delete</button></div>`}</div>
+  <p class="mute" style="margin:4px 0 8px">Posted ${esc(fmtDate(String(a.created||'').slice(0,10)))}${a.until?(a.until<today?' · no longer showing':` · showing until ${esc(fmtDate(a.until))}`):' · showing until deleted'}${a.emailed?` · emailed to ${a.emailed}`:''}</p>
+  <p style="white-space:pre-wrap;margin:0">${esc(a.text||'')}</p></article>`).join(''):'<div class="empty">No announcements yet.</div>'}`}
+const confirmMail=b=>{if(b.dataset.sure)return true;b.dataset.sure='1';b.textContent='Tap again to email everyone';return false};
+async function mailNews(id,tries=0){const a=S.announcements[id];if(!a)return;toast('Sending…');
+ try{const r=await fetch(MINISTER_API,{method:'POST',headers:{'x-admin-password':pw,'content-type':'application/json'},body:JSON.stringify({action:'announce',id})});const j=await r.json().catch(()=>({}));if(r.status===404&&tries<4){await flush();setTimeout(()=>mailNews(id,tries+1),700);return}if(!r.ok)throw new Error(j.error||'Could not send the emails.');
+  if(j.data&&!pending.length){take({data:j.data,updated_at:stamp});render()}toast(`Emailed to ${j.emailed} minister${j.emailed===1?'':'s'}`)}catch(x){toast(x.message)}}
 function vSchedule(){const list=masses(R.from,R.to),dl=dayLoad(),ss=servers();let slots=0,filled=0,bad=0;
  const samp=ss.some(s=>s.sample);
  const byDay={};for(const m of list){(byDay[m.date]||(byDay[m.date]=[])).push(m);slotsOf(m).forEach((x,i)=>{slots++;if(x.sid)filled++;if(issues(m,i,dl).some(z=>z[0]==='bad'))bad++})}
@@ -409,6 +424,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  else if(a==='addsu')addSignup(b.dataset.u);
  else if(a==='dropsu'){const u=S.signups[b.dataset.u];if(u)change([{kind:'signups',id:b.dataset.u,body:null}],`Sign-up from ${u.name} dismissed`)}
  else if(a==='copysu')copy(SIGNUP_URL);
+ else if(a==='postnews'){const t=$('#ntitle').value.trim(),x=$('#ntext').value.trim(),u=$('#nuntil').value,m=$('#nmail').checked;if(!t&&!x){toast('Write a title or a message.');return}
+  const id='a-'+uid();change([{kind:'announcements',id,body:{title:t,text:x,until:isDate(u)?u:'',created:new Date().toISOString()}}],'Announcement posted');if(m)setTimeout(async()=>{await flush();mailNews(id)},50)}
+ else if(a==='mailnews'){if(confirmMail(b))mailNews(b.dataset.n)}
+ else if(a==='delnews')change([{kind:'announcements',id:b.dataset.n,body:null}],'Announcement deleted');
  else if(a==='setper'){const f=$('#pfrom').value,t=$('#pto').value;if(!isDate(f)||!isDate(t)||t<f){toast('Choose a start and an end date.');return}const c=cfg();change([{kind:'config',id:'main',body:{...c,period:{from:f,to:t}}}],'Schedule dates saved')}
  else if(a==='dropcx')change([{kind:'notices',id:b.dataset.n,body:null}],'Notice dismissed');
  else if(a==='seecx'){const d=b.dataset.d;R.k='custom';R.from=d;R.to=d;R.open=false;render()}

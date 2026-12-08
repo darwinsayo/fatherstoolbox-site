@@ -169,6 +169,29 @@ await admin({ ops: [{ kind: 'masses', id: 'm1', body: { ...D.masses.m1, slots: [
   ok(readingsUrl({ date: '2026-12-31', time: '17:00', title: 'Vigil of Mary, Mother of God' }) === 'https://bible.usccb.org/bible/readings/010127.cfm', 'holy day vigil');
 }
 
+// announcements: current ones show on every page, newest first; the coordinator can email one once
+{
+  await admin({ ops: [
+    { kind: 'announcements', id: 'a1', body: { title: 'Old news', text: 'Gone', until: soon(-5), created: '2026-11-01T00:00:00Z' } },
+    { kind: 'announcements', id: 'a2', body: { title: 'Training', text: 'Saturday at 10', until: soon(20), created: '2026-12-01T00:00:00Z' } },
+    { kind: 'announcements', id: 'a3', body: { title: 'Thank you', text: 'For Advent', until: '', created: '2026-12-02T00:00:00Z' } },
+  ] });
+  j = await (await me(c)).json();
+  ok(j.announcements.map((a) => a.title).join() === 'Thank you,Training', 'current announcements, newest first: ' + JSON.stringify(j.announcements));
+  const sent = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { sent.push(...JSON.parse(init.body)); return new Response('{}', { status: 200 }); };
+  const e2 = { ...env, RESEND_API_KEY: 'k' };
+  const ann = (body, pw) => onRequestPost({ request: new Request('https://x/api/minister', { method: 'POST', headers: H('', { 'x-admin-password': pw }), body: JSON.stringify(body) }), env: e2 });
+  ok((await ann({ action: 'announce', id: 'a2' }, 'nope')).status === 401, 'announce needs the coordinator password');
+  r = await ann({ action: 'announce', id: 'a2' }, 'secret');
+  j = await r.json();
+  ok(r.status === 200 && j.emailed >= 3 && sent.every((m) => m.subject === 'Training' && m.text.includes('Saturday at 10') && m.to.length === 1), 'emailed one each');
+  ok((await ann({ action: 'announce', id: 'a2' }, 'secret')).status === 409, 'only once');
+  ok((await data()).announcements.a2.emailed === j.emailed, 'marked as emailed');
+  globalThis.fetch = realFetch;
+}
+
 // log out, wrong password, log in again
 await act({ action: 'logout' }, c);
 ok((await me(c)).status === 401, 'logged out');

@@ -10,6 +10,7 @@
 //                                                    everyone available (Resend, RESEND_API_KEY; from SCHEDULE_FROM or CONTACT_FROM)
 //   POST { action: "take", mass, role }              takes an open place in their own role, first come first served
 //   POST { action: "password", current, next }
+//   POST { action: "announce", id }  with x-admin-password: emails that announcement to every active minister
 //   POST { action: "setpw", sid, email, password }  with the x-admin-password header: the coordinator sets or resets
 //                                                    a minister's password and links the login to that person.
 // Accounts and sessions live in RSVP_DB (tables minister_accounts and minister_sessions, created on first use).
@@ -123,6 +124,14 @@ export function availableFor(avail, m, regular) {
   return true;
 }
 
+// Announcements still showing (no end date, or ending today or later), newest first.
+function currentAnnouncements(data) {
+  const t = today();
+  return Object.values(data.announcements || {}).filter((a) => a && (!a.until || a.until >= t))
+    .sort((a, b) => String(b.created).localeCompare(String(a.created)))
+    .map((a) => ({ title: clean(a.title, 150), text: String(a.text || "").slice(0, 4000), created: a.created || "" }));
+}
+
 function today() {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" })
     .formatToParts(new Date()).map((x) => [x.type, x.value]));
@@ -132,7 +141,7 @@ const addDays = (s, n) => { const d = new Date(s + "T12:00:00Z"); d.setUTCDate(d
 
 function page(data, email) {
   const found = findPerson(data, email);
-  const base = { status: found.status, email, parish: clean(data.config && data.config.parish, 120), times: regularTimes(data) };
+  const base = { status: found.status, email, parish: clean(data.config && data.config.parish, 120), times: regularTimes(data), announcements: currentAnnouncements(data) };
   if (found.status === "none") return base;
   const p = found.person;
   const out = { ...base, name: p.name || "", phone: p.phone || "", roles: Array.isArray(p.roles) ? p.roles : [], freq: p.freq || "" };
@@ -198,6 +207,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   try {
     if (body.action === "login") return await login(db, body);
     if (body.action === "setpw") return await adminSetPassword(request, env, body);
+    if (body.action === "announce") return await adminAnnounce(request, env, body);
     const email = await sessionEmail(db, request);
     if (body.action === "logout") {
       const t = tokenFrom(request);
@@ -506,6 +516,38 @@ async function sendReminders(env, origin, data, p, who) {
     });
     if (!res.ok) console.error("Resend batch error", res.status, await res.text());
   }
+}
+
+// The coordinator emails one announcement to every active minister with an email (once per announcement).
+async function adminAnnounce(request, env, body) {
+  if ((await authorized(request, env)) !== "ok") { await new Promise((r) => setTimeout(r, 600)); return json({ error: "Wrong password." }, 401); }
+  if (!env.RESEND_API_KEY) return json({ error: "Email is not set up on the site yet." }, 503);
+  const db = env.RSVP_DB;
+  const { data } = await load(db, SLUG);
+  const id = String(body.id || ""), a = (data.announcements || {})[id];
+  if (!a) return json({ error: "That announcement is not saved yet." }, 404);
+  if (a.emailed) return json({ error: "That announcement was already emailed." }, 409);
+  const who = [];
+  for (const s of Object.values(data.servers || {})) {
+    if (!s || s.active === false || s.sample) continue;
+    const e = emailOf(s);
+    if (validEmail(e) && !who.some((w) => w.email === e)) who.push({ name: s.name || "", email: e });
+  }
+  const from = env.SCHEDULE_FROM || env.CONTACT_FROM || "Father's Tool Box <hello@fatherstoolbox.com>";
+  const parish = clean(data.config && data.config.parish, 120);
+  const link = `${new URL(request.url).origin}/schedules/ministers/me/`;
+  const emails = who.map((w) => ({
+    from, to: [w.email], subject: clean(a.title, 150) || "An announcement for ministers and lectors",
+    text: [`Dear ${w.name.split(" ")[0] || "friend"},`, "", String(a.text || ""), "", `Your page: ${link}`, "", parish ? `${parish} · Extraordinary Ministers and Lectors` : "Extraordinary Ministers and Lectors"].join("\n"),
+  }));
+  for (let i = 0; i < emails.length; i += 100) {
+    const res = await fetch("https://api.resend.com/emails/batch", { method: "POST", headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(emails.slice(i, i + 100)) });
+    if (!res.ok) { console.error("Resend batch error", res.status, await res.text()); return json({ error: "The email service did not accept the emails. Please try again later." }, 502); }
+  }
+  const fresh = (await load(db, SLUG)).data;
+  const next = { ...fresh, announcements: { ...fresh.announcements, [id]: { ...fresh.announcements[id], emailed: who.length, emailed_at: new Date().toISOString() } } };
+  await save(db, SLUG, JSON.stringify(next));
+  return json({ ok: true, emailed: who.length, data: next });
 }
 
 async function adminSetPassword(request, env, body) {

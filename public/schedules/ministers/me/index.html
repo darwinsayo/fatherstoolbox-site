@@ -55,6 +55,11 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
 .wait{border-top-color:var(--rubric)}
 .out{font-size:1.1rem}
 [hidden]{display:none!important}
+.news{border-top-color:var(--wine)}
+.news article+article{border-top:1px solid var(--stone-deep);margin-top:.8rem;padding-top:.8rem}
+.news h3{font-weight:600;font-size:1.3rem;margin:0}
+.news .when{font-size:1rem;color:var(--ink-soft);font-style:italic;margin:0 0 .3rem}
+.news .body{white-space:pre-wrap;margin:0}
 .mnav{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin:.6rem 0 0}
 .mnav span{font-weight:600;text-align:center}
 .mnav button{min-height:44px;padding:.3rem .9rem}
@@ -110,6 +115,7 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
   </form>
 
   <div id="me" hidden>
+    <section class="card news" id="news" hidden aria-label="Announcements"></section>
     <section class="card wait" id="pending" hidden>
       <h2>Waiting for the coordinator</h2>
       <p class="none">Your sign-up has arrived. Once the coordinator adds you to the schedule, your Masses will show here. You can still change your Mass times below.</p>
@@ -216,6 +222,9 @@ function render() {
     $("masses-card").hidden = $("prefs").hidden = true;
     return;
   }
+  const an = me.announcements || [];
+  $("news").hidden = !an.length;
+  $("news").innerHTML = `<h2>Announcements</h2>` + an.map((a) => `<article><h3>${esc(a.title || "Announcement")}</h3><p class="when">${a.created ? esc(fmtDate(a.created.slice(0, 10))) : ""}</p><p class="body">${esc(a.text)}</p></article>`).join("");
   $("hello").textContent = `Welcome, ${String(me.name || "").split(" ")[0] || "friend"}`;
   $("pending").hidden = me.status !== "pending";
   $("masses-card").hidden = me.status === "pending";
@@ -227,7 +236,7 @@ function render() {
     : '<p class="none">You are not scheduled for any Masses yet. They will show here as soon as the coordinator places you.</p>';
   if (up.length > 6) $("masses").innerHTML += `<p class="hint" style="margin-top:.4rem">and ${up.length - 6} more on the calendar above.</p>`;
   $("calrow").hidden = !up.length;
-  $("times").innerHTML = (me.times || []).map((t) => `<label class="tick"><input type="checkbox" name="time" value="${esc(t.key)}"${(me.avail || []).includes(t.key) ? " checked" : ""}> ${t.key === "holy" ? `<span>Holy days and major feasts<br><small>Christmas, Immaculate Conception, Mary Mother of God, Holy Week and the like</small></span>` : `${esc(DOW[t.dow])} ${esc(fmtTime(t.time))}${t.title ? ` <small>${esc(t.title)}</small>` : ""}`}</label>`).join("") || '<p class="none">No regular Mass times are set yet.</p>';
+  $("times").innerHTML = (me.times || []).map((t) => `<label class="tick"><input type="checkbox" name="time" value="${esc(t.key)}"${(me.avail || []).includes(t.key) ? " checked" : ""}> ${t.key === "holy" ? `<span>Holy days and major feasts<br><small>Mark any you can’t make on your calendar above.</small></span>` : `${esc(DOW[t.dow])} ${esc(fmtTime(t.time))}${t.title ? ` <small>${esc(t.title)}</small>` : ""}`}</label>`).join("") || '<p class="none">No regular Mass times are set yet.</p>';
   away = (me.away || []).map((a) => ({ ...a }));
   drawAway();
   $("phone").value = me.phone || "";

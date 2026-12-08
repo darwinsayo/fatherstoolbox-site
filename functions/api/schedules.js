@@ -5,11 +5,12 @@
 // Each schedule is one row of JSON in a `schedules` table (created on first use). Ops change single
 // people or single Masses, so two people editing at once only overwrite what they actually changed.
 // `signups` come from the public form (/api/schedules-signup); the schedule page adds or dismisses them.
+// `announcements` are written by the coordinator and shown on every minister's page (and can be emailed).
 // `notices` are cancellations ministers made on their own page (/api/minister); the schedule page dismisses them.
 
 // One row per schedule. Add another ministry here (and a page that uses ?m=<key>) to schedule it too.
 export const MINISTRIES = { ministers: "sched-ministers-lectors" };
-const KINDS = ["config", "servers", "masses", "signups", "notices"];
+const KINDS = ["config", "servers", "masses", "signups", "notices", "announcements"];
 const MAX_OPS = 400;
 const MAX_ITEM = 20000;          // bytes of JSON for one person, one Mass or the settings
 export const MAX_TOTAL = 900000;        // bytes of JSON for a whole schedule (D1 rows stay well under their limit)
@@ -49,7 +50,7 @@ export async function ensureTable(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS schedules (slug TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')))").run();
 }
 
-const empty = () => ({ config: null, servers: {}, masses: {}, signups: {}, notices: {} });
+const empty = () => ({ config: null, servers: {}, masses: {}, signups: {}, notices: {}, announcements: {} });
 
 export async function load(db, slug) {
   await ensureTable(db);
@@ -58,7 +59,7 @@ export async function load(db, slug) {
   let data = empty();
   try {
     const d = JSON.parse(row.data) || {};
-    data = { config: d.config && typeof d.config === "object" ? d.config : null, servers: d.servers || {}, masses: d.masses || {}, signups: d.signups || {}, notices: d.notices || {} };
+    data = { config: d.config && typeof d.config === "object" ? d.config : null, servers: d.servers || {}, masses: d.masses || {}, signups: d.signups || {}, notices: d.notices || {}, announcements: d.announcements || {} };
   } catch {}
   return { data, updated_at: row.updated_at };
 }
@@ -75,7 +76,7 @@ export function checkOp(op) {
 }
 
 export function applyOps(data, ops) {
-  const next = { config: data.config, servers: { ...data.servers }, masses: { ...data.masses }, signups: { ...(data.signups || {}) }, notices: { ...(data.notices || {}) } };
+  const next = { config: data.config, servers: { ...data.servers }, masses: { ...data.masses }, signups: { ...(data.signups || {}) }, notices: { ...(data.notices || {}) }, announcements: { ...(data.announcements || {}) } };
   for (const op of ops) {
     if (op.kind === "config") next.config = op.body;
     else if (op.body === null) delete next[op.kind][op.id];
