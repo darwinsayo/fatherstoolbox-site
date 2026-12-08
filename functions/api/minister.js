@@ -10,13 +10,17 @@
 //                                                    everyone available (Resend, RESEND_API_KEY; from SCHEDULE_FROM or CONTACT_FROM)
 //   POST { action: "take", mass, role }              takes an open place in their own role, first come first served
 //   POST { action: "password", current, next }
+//   POST { action: "read", id }   "I've read this" on an announcement; the coordinator sees who has read it
 //   POST { action: "announce", id }  with x-admin-password: emails that announcement to every active minister
+//   POST { action: "sendschedule", from, to }  with x-admin-password: emails each minister their dates in that stretch,
+//        and the parish secretary (config.secretary) the whole list with a PDF of it attached
 //   POST { action: "setpw", sid, email, password }  with the x-admin-password header: the coordinator sets or resets
 //                                                    a minister's password and links the login to that person.
 // Accounts and sessions live in RSVP_DB (tables minister_accounts and minister_sessions, created on first use).
 // Passwords are stored only as PBKDF2-SHA256 hashes. The session cookie holds a random token; only its hash is stored.
 
 import { MINISTRIES, MAX_TOTAL, load, save, authorized } from "./schedules.js";
+import { makePdf, toBase64 } from "./schedule-pdf.js";
 
 const SLUG = MINISTRIES.ministers;
 const COOKIE = "ftb_minister";
@@ -125,11 +129,12 @@ export function availableFor(avail, m, regular) {
 }
 
 // Announcements still showing (no end date, or ending today or later), newest first.
-function currentAnnouncements(data) {
+// `read` says whether this person has pressed "I've read this" (kept as announcements[id].reads[their id]).
+function currentAnnouncements(data, who) {
   const t = today();
-  return Object.values(data.announcements || {}).filter((a) => a && (!a.until || a.until >= t))
-    .sort((a, b) => String(b.created).localeCompare(String(a.created)))
-    .map((a) => ({ title: clean(a.title, 150), text: String(a.text || "").slice(0, 4000), created: a.created || "" }));
+  return Object.entries(data.announcements || {}).filter(([, a]) => a && (!a.until || a.until >= t))
+    .sort(([, a], [, b]) => String(b.created).localeCompare(String(a.created)))
+    .map(([id, a]) => ({ id, title: clean(a.title, 150), text: String(a.text || "").slice(0, 4000), created: a.created || "", read: !!(who && a.reads && a.reads[who]) }));
 }
 
 function today() {
@@ -141,7 +146,7 @@ const addDays = (s, n) => { const d = new Date(s + "T12:00:00Z"); d.setUTCDate(d
 
 function page(data, email) {
   const found = findPerson(data, email);
-  const base = { status: found.status, email, parish: clean(data.config && data.config.parish, 120), times: regularTimes(data), announcements: currentAnnouncements(data) };
+  const base = { status: found.status, email, parish: clean(data.config && data.config.parish, 120), times: regularTimes(data), announcements: currentAnnouncements(data, found.id) };
   if (found.status === "none") return base;
   const p = found.person;
   const out = { ...base, name: p.name || "", phone: p.phone || "", roles: Array.isArray(p.roles) ? p.roles : [], freq: p.freq || "" };
@@ -208,6 +213,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     if (body.action === "login") return await login(db, body);
     if (body.action === "setpw") return await adminSetPassword(request, env, body);
     if (body.action === "announce") return await adminAnnounce(request, env, body);
+    if (body.action === "sendschedule") return await adminSendSchedule(request, env, body);
     const email = await sessionEmail(db, request);
     if (body.action === "logout") {
       const t = tokenFrom(request);
@@ -226,6 +232,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     if (body.action === "update") return await update(db, email, body);
     if (body.action === "cancel") return await cancel(db, email, body, { env, origin: new URL(request.url).origin, waitUntil });
     if (body.action === "take") return await take(db, email, body);
+    if (body.action === "read") return await markRead(db, email, body);
     return json({ error: "Unknown action." }, 400);
   } catch (err) { console.error("minister action failed", err); return json({ error: "Something went wrong. Please try again." }, 500); }
 }
@@ -409,6 +416,18 @@ async function take(db, email, body) {
   return json(page(next, email));
 }
 
+async function markRead(db, email, body) {
+  const { data } = await load(db, SLUG);
+  const found = findPerson(data, email);
+  if (!found.id) return json({ error: "We could not find you on the schedule." }, 404);
+  const id = String(body.id || ""), a = (data.announcements || {})[id];
+  if (!a) return json({ error: "That announcement has been taken down." }, 404);
+  if (a.reads && a.reads[found.id]) return json(page(data, email));
+  const next = { ...data, announcements: { ...data.announcements, [id]: { ...a, reads: { ...(a.reads || {}), [found.id]: new Date().toISOString() } } } };
+  await save(db, SLUG, JSON.stringify(next));
+  return json(page(next, email));
+}
+
 // The current schedule period (config.period { from, to }, set on the schedule page). Two weeks before it
 // ends, every active minister with an email is asked once to update their availability for the next one.
 // Called from the public GETs (and so by the daily GitHub Actions wake-up, .github/workflows/schedule-reminder.yml).
@@ -548,6 +567,163 @@ async function adminAnnounce(request, env, body) {
   const next = { ...fresh, announcements: { ...fresh.announcements, [id]: { ...fresh.announcements[id], emailed: who.length, emailed_at: new Date().toISOString() } } };
   await save(db, SLUG, JSON.stringify(next));
   return json({ ok: true, emailed: who.length, data: next });
+}
+
+// Once the schedule is filled, the coordinator sends it out: each minister gets their own dates,
+// and the parish secretary gets the whole list (by date and by minister) with a PDF attached.
+const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ""));
+const niceDate = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+const SHORT_ROLE = { Host: "EMHC", Lector: "Lector", Cup: "Precious Blood", Homebound: "Homebound visit" };
+
+export function scheduleIn(data, from, to) {
+  const list = Object.entries(data.masses || {}).filter(([, m]) => m && m.date >= from && m.date <= to)
+    .map(([id, m]) => ({ id, ...m })).sort((a, b) => (a.date + (a.time || "") < b.date + (b.time || "") ? -1 : 1));
+  const name = (sid) => (sid && data.servers[sid] && data.servers[sid].name) || "";
+  const byMass = list.map((m) => {
+    const roles = [];
+    for (const s of m.slots || []) {
+      if (!s) continue;
+      let r = roles.find((x) => x.role === s.role);
+      if (!r) roles.push((r = { role: s.role, names: [], open: 0 }));
+      if (name(s.sid)) r.names.push(name(s.sid)); else r.open++;
+    }
+    return { m, roles };
+  });
+  const mine = {};
+  for (const m of list) for (const s of m.slots || []) if (s && s.sid && data.servers[s.sid]) (mine[s.sid] ||= []).push({ ...m, role: s.role });
+  return { list, byMass, mine };
+}
+
+export function schedulePdf(data, from, to, opts = {}) {
+  const { byMass, mine } = scheduleIn(data, from, to);
+  const parish = clean(data.config && data.config.parish, 120);
+  const blocks = [];
+  const k = opts.big ? 1.25 : 1;   // the sacristy copies are read from a step away
+  let day = "";
+  for (const { m, roles } of byMass) {
+    const w = niceWhen(m);
+    if (m.date !== day) { day = m.date; blocks.push({ text: w.day, size: 13 * k, bold: true, gap: 12 * k, rule: true, keep: 30 * k }); }
+    blocks.push({ text: `${w.time ? w.time + "  " : ""}${m.title || "Mass"}${m.notes ? "  (" + clean(m.notes, 120) + ")" : ""}`, size: 10.5 * k, bold: true, gap: 4 * k, indent: 8, keep: 14 * k });
+    for (const r of roles) {
+      const who = [...r.names, ...Array(r.open).fill("OPEN")].join(", ");
+      blocks.push({ text: `${SHORT_ROLE[r.role] || r.role}: ${who || "none"}`, size: 10 * k, indent: 20, gap: 1 });
+    }
+  }
+  if (!byMass.length) blocks.push({ text: "No Masses are scheduled in these dates.", size: 11 });
+  const people = Object.entries(mine).map(([sid, l]) => ({ s: data.servers[sid], l })).sort((a, b) => String(a.s.name).localeCompare(String(b.s.name)));
+  if (people.length && opts.byMinister !== false) {
+    blocks.push({ text: "By minister", size: 16, bold: true, gap: 26, rule: true, keep: 40 });
+    for (const { s, l } of people) {
+      blocks.push({ text: `${s.name}  (${l.length} ${l.length === 1 ? "time" : "times"})`, size: 10.5, bold: true, gap: 8, keep: 14 });
+      blocks.push({ text: l.map((m) => { const w = niceWhen(m); return `${w.day.replace(/^\w+, /, "")} ${w.time} ${SHORT_ROLE[m.role] || m.role}`; }).join(";  "), size: 9.5, indent: 12, gap: 1, grey: false });
+    }
+  }
+  return makePdf({
+    title: opts.title || (parish ? `${parish}: Ministers and Lectors` : "Extraordinary Ministers and Lectors"),
+    subtitle: opts.subtitle || `Schedule from ${niceDate(from)} to ${niceDate(to)}`,
+    footer: parish || "Extraordinary Ministers and Lectors",
+    blocks,
+  });
+}
+
+// One master list for the whole stretch, then one PDF for each month to post in the sacristy (Darwin, Dec 2026).
+export function scheduleAttachments(data, from, to) {
+  const parish = clean(data.config && data.config.parish, 120);
+  const out = [{ filename: `master-list-${from}-to-${to}.pdf`, content: toBase64(schedulePdf(data, from, to, { subtitle: `Master list, ${niceDate(from)} to ${niceDate(to)}` })) }];
+  for (let ym = from.slice(0, 7); ym <= to.slice(0, 7); ) {
+    const first = ym + "-01" < from ? from : ym + "-01";
+    const [y, mo] = ym.split("-").map(Number);
+    const nextYm = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, "0")}`;
+    const lastDay = addDays(nextYm + "-01", -1), last = lastDay > to ? to : lastDay;
+    const month = new Date(ym + "-15T12:00:00Z").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+    if (Object.values(data.masses || {}).some((m) => m && m.date >= first && m.date <= last))
+      out.push({ filename: `sacristy-${month.toLowerCase().replace(" ", "-")}.pdf`, content: toBase64(schedulePdf(data, first, last, { byMinister: false, big: true, title: month, subtitle: parish ? `${parish} · Extraordinary Ministers and Lectors` : "Extraordinary Ministers and Lectors" })) });
+    ym = nextYm;
+  }
+  return out;
+}
+
+async function adminSendSchedule(request, env, body) {
+  if ((await authorized(request, env)) !== "ok") { await new Promise((r) => setTimeout(r, 600)); return json({ error: "Wrong password." }, 401); }
+  if (!env.RESEND_API_KEY) return json({ error: "Email is not set up on the site yet." }, 503);
+  const from = String(body.from || ""), to = String(body.to || "");
+  if (!isDay(from) || !isDay(to) || to < from) return json({ error: "Please choose the dates to send." }, 400);
+  const db = env.RSVP_DB;
+  const { data } = await load(db, SLUG);
+  const origin = new URL(request.url).origin;
+  const parish = clean(data.config && data.config.parish, 120);
+  const sign = parish ? `${parish} · Extraordinary Ministers and Lectors` : "Extraordinary Ministers and Lectors";
+  const sender = env.SCHEDULE_FROM || env.CONTACT_FROM || "Father's Tool Box <hello@fatherstoolbox.com>";
+  const { byMass, mine } = scheduleIn(data, from, to);
+  if (!byMass.length) return json({ error: "There are no Masses in those dates." }, 400);
+  const span = `${niceDate(from)} to ${niceDate(to)}`;
+
+  const emails = [];
+  for (const [sid, list] of Object.entries(mine)) {
+    const s = data.servers[sid], e = emailOf(s);
+    if (!s || s.sample || s.active === false || !validEmail(e) || emails.some((x) => x.to[0] === e)) continue;
+    emails.push({
+      from: sender, to: [e],
+      subject: `Your serving schedule, ${niceDate(from).replace(/,.*/, "")} to ${niceDate(to).replace(/,.*/, "")}`,
+      text: [
+        `Dear ${String(s.name || "").split(" ")[0] || "friend"},`,
+        "",
+        `Here are the Masses you are scheduled to serve from ${span}:`,
+        "",
+        ...list.flatMap((m) => { const w = niceWhen(m); return [`  ${w.day}, ${w.time ? w.time + " " : ""}${m.title || "Mass"}: ${ROLE_NAMES[m.role] || m.role}${m.notes ? ` (${clean(m.notes, 200)})` : ""}`, ...(m.role === "Lector" ? [`    The readings: ${readingsUrl(m)}`] : [])]; }),
+        "",
+        "Your page shows these on your calendar. If you can't make one, please cancel there as soon as you can, so someone else can take your place:",
+        `${origin}/schedules/ministers/me/`,
+        "",
+        "Thank you for your service.",
+        "",
+        sign,
+      ].join("\n"),
+    });
+  }
+  for (let i = 0; i < emails.length; i += 100) {
+    const res = await fetch("https://api.resend.com/emails/batch", { method: "POST", headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(emails.slice(i, i + 100)) });
+    if (!res.ok) { console.error("Resend batch error", res.status, await res.text()); return json({ error: "The email service did not accept the emails. Please try again later." }, 502); }
+  }
+
+  // The secretary's copy: the whole schedule in the email, and the same as a PDF to print or file.
+  const secretary = normEmail(data.config && data.config.secretary);
+  let toSecretary = false;
+  if (validEmail(secretary)) {
+    const lines = [];
+    let day = "";
+    for (const { m, roles } of byMass) {
+      const w = niceWhen(m);
+      if (m.date !== day) { day = m.date; lines.push("", w.day.toUpperCase()); }
+      lines.push(`  ${w.time ? w.time + " " : ""}${m.title || "Mass"}`);
+      for (const r of roles) lines.push(`    ${SHORT_ROLE[r.role] || r.role}: ${[...r.names, ...Array(r.open).fill("OPEN")].join(", ")}`);
+    }
+    const open = byMass.reduce((n, x) => n + x.roles.reduce((k, r) => k + r.open, 0), 0);
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST", headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: sender, to: [secretary],
+        subject: `Ministers and Lectors schedule, ${span}`,
+        text: [
+          "Hello,",
+          "",
+          `Here is the schedule of Extraordinary Ministers and Lectors from ${span}. Attached are the master list for the whole stretch (with each minister's dates at the end) and a PDF for each month to post in the sacristy.`,
+          `${byMass.length} Masses, ${Object.keys(mine).length} ministers serving${open ? `, ${open} ${open === 1 ? "place" : "places"} still open` : ""}.`,
+          ...lines,
+          "",
+          sign,
+        ].join("\n"),
+        attachments: scheduleAttachments(data, from, to),
+      }),
+    });
+    if (!res.ok) console.error("Resend secretary email error", res.status, await res.text());
+    toSecretary = res.ok;
+  }
+
+  const fresh = (await load(db, SLUG)).data;
+  const next = { ...fresh, config: { ...(fresh.config || {}), sent: { from, to, at: new Date().toISOString(), ministers: emails.length, secretary: toSecretary ? secretary : "" } } };
+  await save(db, SLUG, JSON.stringify(next));
+  return json({ ok: true, emailed: emails.length, secretary: toSecretary ? secretary : "", secretaryFailed: validEmail(secretary) && !toSecretary, data: next });
 }
 
 async function adminSetPassword(request, env, body) {

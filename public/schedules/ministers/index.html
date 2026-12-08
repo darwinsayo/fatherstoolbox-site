@@ -235,7 +235,8 @@ function autofill(from,to){const list=masses(from,to);const{c,last}=counts(from,
    if(!cand.length)continue;const p=cand[0];sl[i].sid=p.id;c[p.id]=(c[p.id]||0)+1;ml[p.id+'|'+m.date.slice(0,7)]=(ml[p.id+'|'+m.date.slice(0,7)]||0)+1;(dl[m.date]||(dl[m.date]={}))[p.id]=1;changed=true;n++}
   if(changed){const b={...S.masses[m.id],slots:sl};ch.push({kind:'masses',id:m.id,body:b})}}
  if(!n){toast('No open station could be filled. Check who serves which station and who is away.');return}
- change(ch,`Filled ${n} open station${n>1?'s':''}`)}
+ mailAsk={from,to};change(ch,`Filled ${n} open station${n>1?'s':''}`)}
+let mailAsk=null;
 
 /* views */
 function nav(){const h=location.hash.slice(1)||'schedule';document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+h));return h}
@@ -278,8 +279,19 @@ function vNews(){const list=news();
  <h2 style="font-size:32px">Announcements</h2>
  ${list.length?list.map(a=>`<article class="box ann${a.until&&a.until<today?' old':''}" style="margin-top:14px"><div class="bar" style="margin:0"><h3 style="margin:0">${esc(a.title||'Announcement')}</h3>${ro?'':`<div class="row">${a.emailed?'':`<button type="button" data-act="mailnews" data-n="${esc(a.id)}"${mode==='api'?'':' disabled'}>Email it</button>`}<button type="button" class="link" data-act="delnews" data-n="${esc(a.id)}">Delete</button></div>`}</div>
   <p class="mute" style="margin:4px 0 8px">Posted ${esc(fmtDate(String(a.created||'').slice(0,10)))}${a.until?(a.until<today?' · no longer showing':` · showing until ${esc(fmtDate(a.until))}`):' · showing until deleted'}${a.emailed?` · emailed to ${a.emailed}`:''}</p>
-  <p style="white-space:pre-wrap;margin:0">${esc(a.text||'')}</p></article>`).join(''):'<div class="empty">No announcements yet.</div>'}`}
+  <p style="white-space:pre-wrap;margin:0">${esc(a.text||'')}</p>${readBy(a)}</article>`).join(''):'<div class="empty">No announcements yet.</div>'}`}
+function mailBox(){if(ro)return '';const c=cfg(),sent=c.sent;
+ if(mailAsk)return `<div class="note"><span>The schedule is filled. When it looks right, email every minister their dates${c.secretary?` and send the secretary the master list and the monthly PDFs for the sacristy`:''} (${esc(fmtDate(mailAsk.from))} to ${esc(fmtDate(mailAsk.to))}).${c.secretary?'':' <a href="#masses">Add the secretary’s email</a> to send them the PDFs too.'}</span><span class="row"><button type="button" class="pri" data-act="sendsched" data-from="${esc(mailAsk.from)}" data-to="${esc(mailAsk.to)}"${mode==='api'?'':' disabled'}>Email the schedule</button><button type="button" data-act="nomail">Not yet</button></span></div>`;
+ return sent&&sent.at?`<p class="mute" style="margin:0 0 10px">Schedule last emailed ${esc(fmtDate(String(sent.at).slice(0,10)))} for ${esc(fmtDate(sent.from))} to ${esc(fmtDate(sent.to))}: ${sent.ministers} minister${sent.ministers===1?'':'s'}${sent.secretary?' and the secretary':''}.</p>`:''}
+async function sendSched(from,to,tries=0){toast('Sending…');
+ try{await flush();const r=await fetch(MINISTER_API,{method:'POST',headers:{'x-admin-password':pw,'content-type':'application/json'},body:JSON.stringify({action:'sendschedule',from,to})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Could not send the emails.');
+  mailAsk=null;if(j.data&&!pending.length)take({data:j.data,updated_at:stamp});render();
+  toast(`Emailed ${j.emailed} minister${j.emailed===1?'':'s'} their dates${j.secretary?', and the secretary the master list and monthly PDFs':j.secretaryFailed?'. The secretary’s email did not go through; please try again later':''}.`)}catch(x){toast(x.message)}}
 const confirmMail=b=>{if(b.dataset.sure)return true;b.dataset.sure='1';b.textContent='Tap again to email everyone';return false};
+// Who has pressed "I've read this" on their own page, and who has not yet (active ministers with a login).
+function readBy(a){const r=a.reads||{};const ss=servers().filter(s=>s.active!==false&&!s.sample&&s.login);
+ const yes=ss.filter(s=>r[s.id]),no=ss.filter(s=>!r[s.id]);if(!ss.length)return '<p class="mute" style="margin:10px 0 0">Ministers mark it read on their own page once they have logins.</p>';
+ return `<details class="reads" style="margin-top:10px"><summary><b>Read by ${yes.length} of ${ss.length}</b>${no.length?` · ${no.length} not yet`:' · everyone'}</summary><div class="cols" style="margin-top:8px"><div><h4 style="margin:0 0 4px">Read</h4>${yes.length?yes.map(s=>`<div>${esc(s.name)} <span class="mute">${esc(fmtDate(String(r[s.id]).slice(0,10)))}</span></div>`).join(''):'<div class="mute">No one yet</div>'}</div><div><h4 style="margin:0 0 4px">Not yet</h4>${no.length?no.map(s=>`<div>${esc(s.name)}</div>`).join(''):'<div class="mute">Everyone has read it</div>'}</div></div></details>`}
 async function mailNews(id,tries=0){const a=S.announcements[id];if(!a)return;toast('Sending…');
  try{const r=await fetch(MINISTER_API,{method:'POST',headers:{'x-admin-password':pw,'content-type':'application/json'},body:JSON.stringify({action:'announce',id})});const j=await r.json().catch(()=>({}));if(r.status===404&&tries<4){await flush();setTimeout(()=>mailNews(id,tries+1),700);return}if(!r.ok)throw new Error(j.error||'Could not send the emails.');
   if(j.data&&!pending.length){take({data:j.data,updated_at:stamp});render()}toast(`Emailed to ${j.emailed} minister${j.emailed===1?'':'s'}`)}catch(x){toast(x.message)}}
@@ -291,11 +303,11 @@ function vSchedule(){const list=masses(R.from,R.to),dl=dayLoad(),ss=servers();le
   const needs=d>=today&&ms.some(m=>slotsOf(m).some(x=>!x.sid));
   return `<div class="day"><div class="dhead${d===today?' today':''}${needs?' needs':''}"><div class="dn">${dt.getDate()}</div><div><div class="dw">${DOW[dt.getDay()]}</div><div class="dm">${MON[dt.getMonth()]} ${dt.getFullYear()} · ${esc(season(d).n)}</div></div></div>
   <div class="masses">${ms.map(m=>massCard(m,dl,ss,f)).join('')}</div></div>`}).join('');
- return `${vNotices()}${signups().length&&!ro?`<div class="note"><span>${signups().length} new sign-up${signups().length>1?'s':''} from the online form.</span><a class="btn" href="#servers">Review sign-ups</a></div>`:''}${samp?`<div class="note"><span>The ministers listed now are samples so you can try things out. Add your own on the Ministers tab, then remove the samples.</span><button type="button" data-act="rmsample">Remove sample ministers</button></div>`:''}
+ return `${vNotices()}${mailBox()}${signups().length&&!ro?`<div class="note"><span>${signups().length} new sign-up${signups().length>1?'s':''} from the online form.</span><a class="btn" href="#servers">Review sign-ups</a></div>`:''}${samp?`<div class="note"><span>The ministers listed now are samples so you can try things out. Add your own on the Ministers tab, then remove the samples.</span><button type="button" data-act="rmsample">Remove sample ministers</button></div>`:''}
  <div class="bar"><div class="row">${rangeCtl()}<label class="f">Find a minister<input id="find" type="search" placeholder="Name" value="${esc(R.find)}"></label></div>
  <div class="row"><label class="row" style="align-items:center;gap:6px;min-height:44px"><input type="checkbox" id="openonly"${R.open?' checked':''} style="min-height:0"> Only Masses with open stations</label></div></div>
  <div class="bar"><div class="stats"><div><b>${list.length}</b>Masses</div><div><b>${filled}/${slots}</b>stations filled</div><div><b style="color:${bad?'var(--bad)':'inherit'}">${bad}</b>conflicts</div></div>
- <div class="row">${ro?'':`<button type="button" class="gold" data-act="fill"${filled===slots?' disabled':''}>Fill open stations fairly</button><button type="button" class="pri" data-act="addmass">Add a Mass</button>`}</div></div>
+ <div class="row">${ro?'':`<button type="button" class="gold" data-act="fill"${filled===slots?' disabled':''}>Fill open stations fairly</button><button type="button" data-act="sendsched"${mode==='api'&&list.length?'':' disabled'}>Email the schedule</button><button type="button" class="pri" data-act="addmass">Add a Mass</button>`}</div></div>
  ${days||`<div class="empty"><p>No Masses in these dates yet.</p>${ro?'':'<p><a class="btn" href="#masses">Set up Mass times</a></p>'}</div>`}`}
 
 function massCard(m,dl,ss,f){const sl=slotsOf(m),labs=roleLabels(sl),lc=LC[m.colour]||LC[season(m.date).c];
@@ -321,6 +333,7 @@ function vServers(){const ss=servers(),{c,last}=counts(today,addDays(today,30));
 
 function vMasses(){const c=cfg();const fs=feasts(today);
  return `<div class="cols"><section class="box"><h2>Parish</h2><label class="f">Parish or chapel name<input id="parish" value="${esc(c.parish)}" placeholder="e.g. St. Joseph Parish"${ro?' disabled':''}></label>
+ <label class="f" style="margin-top:12px">Parish secretary’s email<input id="secretary" type="email" value="${esc(c.secretary||'')}" placeholder="office@parish.org"${ro?' disabled':''}></label><p class="mute" style="margin-top:4px">When you email the schedule, the secretary gets the master list and a PDF for each month to post in the sacristy.</p>
  <h2 style="margin-top:22px">Regular Mass times</h2><p class="mute">These are used when you create a run of Masses below.</p>
  <table class="stack"><thead><tr><th>Day</th><th>Time</th><th>Kind</th><th>Name</th><th></th></tr></thead><tbody>${c.recurring.map((r,i)=>`<tr><td>${DOW[r.dow]}</td><td>${esc(fmtTime(r.time))}</td><td>${esc(TYPES[r.type]||'')}</td><td>${esc(r.title||'')}</td><td>${ro?'':`<button type="button" class="link" data-act="delrec" data-i="${i}">Remove</button>`}</td></tr>`).join('')}</tbody></table>
  ${ro?'':`<div class="row" style="margin-top:12px"><label class="f">Day<select id="rdow">${DOW.map((d,i)=>`<option value="${i}">${d}</option>`).join('')}</select></label><label class="f">Time<input type="time" id="rtime" value="09:00"></label><label class="f">Kind<select id="rtype">${Object.entries(TYPES).map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select></label><label class="f">Name<input id="rtitle" placeholder="Sunday Mass"></label><button type="button" data-act="addrec">Add time</button></div>`}</section>
@@ -411,11 +424,14 @@ document.addEventListener('change',e=>{const t=e.target;
  else if(t.id==='rf'||t.id==='rt'){if(isDate(t.value)){R[t.id==='rf'?'from':'to']=t.value;R.k='custom';if(R.to<R.from)R.to=R.from;render()}}
  else if(t.id==='openonly'){R.open=t.checked;render()}
  else if(t.id==='psid'){shareSid=t.value;render()}
- else if(t.id==='parish'){const c=cfg();change([{kind:'config',id:'main',body:{...c,parish:t.value.trim()}}],'Name saved')}});
+ else if(t.id==='parish'){const c=cfg();change([{kind:'config',id:'main',body:{...c,parish:t.value.trim()}}],'Name saved')}
+ else if(t.id==='secretary'){const v=t.value.trim();if(v&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){toast('That email address does not look right.');return}const c=cfg();change([{kind:'config',id:'main',body:{...c,secretary:v}}],'Secretary’s email saved')}});
 let ft;document.addEventListener('input',e=>{if(e.target.id==='find'){R.find=e.target.value;clearTimeout(ft);ft=setTimeout(render,250)}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,m=b.dataset.m;
  if(a==='dclose')dlg.close();
  else if(a==='fill')autofill(R.from,R.to);
+ else if(a==='nomail'){mailAsk=null;render()}
+ else if(a==='sendsched'){if(confirmMail(b))sendSched(b.dataset.from||R.from,b.dataset.to||R.to)}
  else if(a==='addmass')massDlg(null);
  else if(a==='editmass')massDlg(m);
  else if(a==='clearmass'){const x=S.masses[m];change([{kind:'masses',id:m,body:{...x,slots:slotsOf(x).map(s=>({role:s.role,sid:''}))}}],'Names cleared')}
