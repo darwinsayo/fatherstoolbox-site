@@ -1,5 +1,4 @@
-// Renders event lists from /events.json. Used by /events/ (all parishes, with a filter)
-// and by each parish page (set data-parish="<slug>" on the #event-list element).
+// Renders event lists from /events.json on each parish page (set data-parish="<slug>" on the #event-list element).
 (function(){
   var list=document.getElementById('event-list'); if(!list) return;
   var only=list.getAttribute('data-parish'), filter=document.getElementById('parish-filter');

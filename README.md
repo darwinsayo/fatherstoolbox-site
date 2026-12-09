@@ -88,10 +88,9 @@ A small shelf of public-domain Catholic books to read on the site, listed under 
 ## Events and RSVPs
 Events are organized by parish:
 
-- `/events/`: all upcoming events across parishes, with a parish filter (`public/events/index.html`).
-- `/parishes/<parish>/`: one parish's events.
+- `/parishes/<parish>/`: one parish's upcoming events (there is no site-wide Events page; `/events/` redirects to St. Cecilia in `public/_redirects`, so old links and scans still land somewhere useful).
 - `/parishes/<parish>/events/<event>/`: an event page. Each event page is its own hand-designed HTML file (the Advent flyer look lives in `advent-lessons-carols`). Placeholders are highlighted yellow (`class="ph"`).
-- `public/events.json` lists the parishes and events that the two list pages show.
+- `public/events.json` lists the parishes and events that the parish pages show (read by `public/events.js`).
 - Short links in `public/_redirects`: `/event/` and `/adventcarols` (Advent Lessons & Carols), `/openhouse` (Father Harry's Open House), `/christmaswalk` (Warm Up at Urlage Hall during the Christmas Walk), `/raffle` (its raffle entry page; entries are saved as event `christmas-walk-raffle`).
 
 **Add a parish:** add it to `events.json` and copy `public/parishes/st-cecilia/index.html` to `public/parishes/<slug>/index.html` (change the name, text and `data-parish`).
