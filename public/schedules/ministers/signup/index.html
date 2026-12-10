@@ -55,6 +55,7 @@ button.primary[disabled]{opacity:.6;cursor:default}
 .btnlink:hover{background:var(--wine-deep)}
 .err a{color:var(--wine);font-weight:600}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.tourlink{font:inherit;font-style:italic;color:var(--wine);font-weight:600;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
 .foot{color:var(--ink-soft);font-style:italic;font-size:1.05rem;margin-top:1.2rem}
 @media(max-width:560px){.day{grid-template-columns:1fr}.dname{padding-top:0}}
 </style>
@@ -65,10 +66,11 @@ button.primary[disabled]{opacity:.6;cursor:default}
     <p class="eyebrow" id="parish">Extraordinary Ministers and Lectors</p>
     <h1>Sign up to serve</h1>
     <p class="lede">Tell us how to reach you, whether you serve as an Extraordinary Minister of Holy Communion, a lector or both, and which Masses you can usually serve. The coordinator will be in touch.</p>
-    <p class="hint" style="margin-top:.6rem">Already signed up? <a href="/schedules/ministers/me/" style="color:var(--wine);font-weight:600">Log in to your page</a></p>
+    <p class="hint" style="margin-top:.6rem">Already signed up? <a href="/schedules/ministers/me/" style="color:var(--wine);font-weight:600">Log in to your page</a> · <button type="button" class="tourlink" id="tour">Show me how to sign up</button></p>
   </header>
 
   <form id="form" class="card" novalidate>
+    <div id="t-contact">
     <label class="q" for="name" style="margin-top:0">Your name</label>
     <input id="name" type="text" autocomplete="name" maxlength="100" required>
     <div class="two">
@@ -81,25 +83,32 @@ button.primary[disabled]{opacity:.6;cursor:default}
       <div><label class="q" for="pw2">Type it again</label><input id="pw2" type="password" autocomplete="new-password" maxlength="200"></div>
     </div>
     <p class="hint" style="margin-top:.4rem">At least 8 characters. With it you can see your Masses, change your times and mark dates you are away.</p>
+    </div>
 
+    <div id="t-roles">
     <h2 style="margin-top:1.4rem">I serve as</h2>
     <div class="opts">
       <label class="tick"><input type="checkbox" name="role" value="Host"> Extraordinary Minister (EMHC)</label>
       <label class="tick"><input type="checkbox" name="role" value="Lector"> Lector</label>
     </div>
     <p class="hint">Tick both if you do both.</p>
+    </div>
 
+    <div id="t-times">
     <h2 style="margin-top:1.4rem">Mass times I am available for</h2>
     <p class="hint">Tick every Mass you could usually serve.</p>
     <div id="times" class="opts times"><p class="none">Loading the Mass times…</p></div>
+    </div>
 
 
+    <div id="t-freq">
     <h2 style="margin-top:1.4rem">How often would you like to serve?</h2>
     <div class="opts times">
       <label class="tick"><input type="radio" name="freq" value="often"> As often as needed</label>
       <label class="tick"><input type="radio" name="freq" value="weekly"> About once a week</label>
       <label class="tick"><input type="radio" name="freq" value="twice"> About twice a month</label>
       <label class="tick"><input type="radio" name="freq" value="monthly"> About once a month</label>
+    </div>
     </div>
     <div class="hp" aria-hidden="true"><label>Website <input id="website" type="text" tabindex="-1" autocomplete="off"></label></div>
     <button class="primary" id="send" type="submit">Send my sign-up</button>
@@ -113,6 +122,7 @@ button.primary[disabled]{opacity:.6;cursor:default}
     <p class="foot">&ldquo;Each of you should use whatever gift you have received to serve others.&rdquo; (1 Peter 4:10)</p>
   </div>
 </div>
+<script src="/schedules/ministers/tour.js"></script>
 <script>
 {
 const $ = (id) => document.getElementById(id);
@@ -157,7 +167,16 @@ $("form").addEventListener("submit", async (e) => {
     scrollTo(0, 0);
   } catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = "Send my sign-up"; }
 });
-list();
+const TOUR = [
+  { title: "Welcome! Here is how to sign up", text: "It takes about two minutes. We will walk you through each part of the form. You can skip this at any time." },
+  { el: "#t-contact", title: "Tell us how to reach you", text: "Type your name, phone and email. Then choose a password. Your email and this password are how you log in to your own page later, so keep them somewhere safe." },
+  { el: "#t-roles", title: "Choose how you serve", text: "Tick Extraordinary Minister, Lector, or both." },
+  { el: "#t-times", title: "Tick the Masses you can make", text: "Tick every regular Mass you could usually serve. The coordinator will only schedule you at these times, and you can change them later." },
+  { el: "#t-freq", title: "Say how often", text: "Pick how often you would like to serve. The schedule will try not to give you more than that." },
+  { el: "#send", title: "Send it", text: "Tap Send. The coordinator will add you to the schedule. Then log in to your page to see your Masses and mark any days you can't serve." },
+];
+$("tour").addEventListener("click", () => ftbTour.start("signup", TOUR, { force: true }));
+list().finally(() => ftbTour.start("signup", TOUR));
 }
 </script>
 </body>
