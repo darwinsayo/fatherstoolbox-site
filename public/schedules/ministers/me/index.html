@@ -54,6 +54,7 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
 .chip button{min-height:36px;min-width:36px;padding:0;border:0;background:none;font-size:1.3rem;line-height:1;color:var(--ink-soft)}
 .wait{border-top-color:var(--rubric)}
 .out{font-size:1.1rem}
+.hbtns{display:flex;gap:.4rem 1rem;flex-wrap:wrap}
 [hidden]{display:none!important}
 .news{border-top-color:var(--wine)}
 .news article+article{border-top:1px solid var(--stone-deep);margin-top:.8rem;padding-top:.8rem}
@@ -102,7 +103,7 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
       <p class="eyebrow" id="parish">Extraordinary Ministers and Lectors</p>
       <h1 id="hello">My page</h1>
     </div>
-    <button type="button" class="link out" id="logout" hidden>Log out</button>
+    <div class="hbtns"><button type="button" class="link out" id="tour" hidden>Show me around</button><button type="button" class="link out" id="logout" hidden>Log out</button></div>
   </header>
 
   <form id="login" class="card" novalidate hidden>
@@ -151,9 +152,11 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
       <input id="phone" type="tel" autocomplete="tel" maxlength="40">
       <p class="hint" style="margin-top:.4rem">To change your name, email or role, speak to the coordinator.</p>
 
+      <div id="t-times">
       <h2 style="margin-top:1.4rem">Mass times I am available for</h2>
       <p class="hint">The coordinator only schedules you at the times you tick.</p>
       <div id="times"></div>
+      </div>
 
       <h2 style="margin-top:1.4rem">How often I would like to serve</h2>
       <div id="freq">
@@ -191,6 +194,7 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
     </form>
   </div>
 </div>
+<script src="/schedules/ministers/tour.js"></script>
 <script>
 {
 const $ = (id) => document.getElementById(id);
@@ -211,12 +215,12 @@ async function call(method, body) {
 }
 
 function showLogin(msg) {
-  $("me").hidden = true; $("logout").hidden = true; $("login").hidden = false;
+  $("me").hidden = true; $("logout").hidden = true; $("tour").hidden = true; $("login").hidden = false;
   $("hello").textContent = "My page"; $("lerr").textContent = msg || "";
 }
 
 function render() {
-  $("login").hidden = true; $("me").hidden = false; $("logout").hidden = false;
+  $("login").hidden = true; $("me").hidden = false; $("logout").hidden = false; $("tour").hidden = me.status === "none";
   if (me.parish) $("parish").textContent = me.parish + " · Extraordinary Ministers and Lectors";
   if (me.status === "none") {
     $("hello").textContent = "My page";
@@ -377,8 +381,21 @@ function openWanted() {
   if (!m) $("detail").insertAdjacentHTML("afterbegin", '<p class="err">Thank you! Someone has already taken that place.</p>');
   $("masses-card").scrollIntoView({ behavior: "smooth" });
 }
+// First-visit walkthrough. Steps for cards that are hidden (no announcements, still waiting) are skipped.
+const TOUR = [
+  { title: "Welcome to your page", text: "This is where you see when you serve and tell the coordinator when you can't. Here is a quick look around. It only takes a moment." },
+  { el: "#news", title: "Announcements", text: "Notes from the coordinator show here. Tap “I’ve read this” so they know you saw it." },
+  { el: "#months", title: "Your calendar", text: "Tap any day to see its Mass. If you can't serve that day, tap it and mark it. It saves straight away." },
+  { el: ".legend", title: "What the colors mean", text: "Filled red: you are serving. Glowing gold: a Mass that still needs someone, which you can tap to take. Striped: days you can't serve." },
+  { el: "#masses", title: "Your next Masses", text: "Your coming Masses are listed here. If something comes up, tap “Can’t make it?” and the others who are free get an email asking someone to take your place." },
+  { el: "#t-times", title: "Your Mass times", text: "Change which Masses you can usually serve, and how often, then tap Save changes at the bottom." },
+  { el: "#tour", title: "See this again any time", text: "Tap “Show me around” at the top whenever you want this tour again." },
+];
+let toured = false;
+function firstTour() { if (toured || !me || me.status === "none" || new URLSearchParams(location.search).has("take")) return; toured = true; ftbTour.start("me", TOUR); }
+$("tour").addEventListener("click", () => ftbTour.start("me", TOUR, { force: true }));
 async function load() {
-  try { me = await call("GET"); render(); openWanted(); }
+  try { me = await call("GET"); render(); firstTour(); openWanted(); }
   catch (e) { showLogin(e.status === 401 ? "" : e.message); }
 }
 
