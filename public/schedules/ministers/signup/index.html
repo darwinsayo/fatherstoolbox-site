@@ -48,9 +48,6 @@ button.primary{font:inherit;font-weight:600;padding:.7rem 1.5rem;min-height:48px
 button.primary:hover{background:var(--wine-deep)}
 button.primary[disabled]{opacity:.6;cursor:default}
 .err{color:var(--rubric);font-style:italic;margin:.8rem 0 0;min-height:1.4em}
-#thanks{display:none;text-align:center}
-#thanks.show{display:block}
-#thanks h2{font-size:2rem}
 .btnlink{display:inline-block;font-weight:600;padding:.6rem 1.3rem;border-radius:3px;background:var(--wine);color:var(--vellum);text-decoration:none}
 .btnlink:hover{background:var(--wine-deep)}
 .err a{color:var(--wine);font-weight:600}
@@ -65,7 +62,7 @@ button.primary[disabled]{opacity:.6;cursor:default}
   <header>
     <p class="eyebrow" id="parish">Extraordinary Ministers and Lectors</p>
     <h1>Sign up to serve</h1>
-    <p class="lede">Tell us how to reach you, whether you serve as an Extraordinary Minister of Holy Communion, a lector or both, and which Masses you can usually serve. The coordinator will be in touch.</p>
+    <p class="lede">Tell us how to reach you, whether you serve as an Extraordinary Minister of Holy Communion, a lector or both, and which Masses you can usually serve. When you send it, you go straight to your own page.</p>
     <p class="hint" style="margin-top:.6rem">Already signed up? <a href="/schedules/ministers/me/" style="color:var(--wine);font-weight:600">Log in to your page</a> · <button type="button" class="tourlink" id="tour">Show me how to sign up</button></p>
   </header>
 
@@ -115,12 +112,6 @@ button.primary[disabled]{opacity:.6;cursor:default}
     <p class="err" id="err" role="alert"></p>
   </form>
 
-  <div id="thanks" class="card" role="status">
-    <h2>Thank you</h2>
-    <p id="tmsg">Your sign-up has been sent to the coordinator, who will be in touch.</p>
-    <p><a class="btnlink" href="/schedules/ministers/me/">Go to your page</a></p>
-    <p class="foot">&ldquo;Each of you should use whatever gift you have received to serve others.&rdquo; (1 Peter 4:10)</p>
-  </div>
 </div>
 <script src="/schedules/ministers/tour.js"></script>
 <script>
@@ -162,9 +153,7 @@ $("form").addEventListener("submit", async (e) => {
     const j = await r.json().catch(() => ({}));
     if (r.status === 409 && j.login) { err.innerHTML = `${esc(j.error)} <a href="/schedules/ministers/me/">Log in</a>`; btn.disabled = false; btn.textContent = "Send my sign-up"; return; }
     if (!r.ok) throw new Error(j.error || "Could not send your sign-up. Please try again.");
-    $("form").style.display = "none";
-    $("thanks").classList.add("show");
-    scrollTo(0, 0);
+    location.href = "/schedules/ministers/me/";
   } catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = "Send my sign-up"; }
 });
 const TOUR = [
@@ -173,7 +162,7 @@ const TOUR = [
   { el: "#t-roles", title: "Choose how you serve", text: "Tick Extraordinary Minister, Lector, or both." },
   { el: "#t-times", title: "Tick the Masses you can make", text: "Tick every regular Mass you could usually serve. The coordinator will only schedule you at these times, and you can change them later." },
   { el: "#t-freq", title: "Say how often", text: "Pick how often you would like to serve. The schedule will try not to give you more than that." },
-  { el: "#send", title: "Send it", text: "Tap Send. The coordinator will add you to the schedule. Then log in to your page to see your Masses and mark any days you can't serve." },
+  { el: "#send", title: "Send it", text: "Tap Send and you go straight to your own page. You are on the roster right away, and your Masses show there as soon as you are scheduled." },
 ];
 $("tour").addEventListener("click", () => ftbTour.start("signup", TOUR, { force: true }));
 list().finally(() => ftbTour.start("signup", TOUR));
