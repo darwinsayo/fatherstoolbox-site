@@ -83,7 +83,7 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
 .detail p{margin:.2rem 0}
 .cxq{margin-top:.8rem;padding:.8rem 1rem;border:1px solid var(--stone-deep);border-left:3px solid var(--rubric);background:#fff;border-radius:3px}
 .detail .row{margin-top:.5rem}
-.away{background:repeating-linear-gradient(135deg,#ddd5c8 0 3px,#eee8de 3px 6px)!important;color:var(--ink-soft)!important;text-decoration:line-through}
+.away{background:repeating-linear-gradient(135deg,#cfc4b2 0 3px,#ebe4d8 3px 6px)!important;border-color:#a89a84!important;color:var(--ink)!important;text-decoration:line-through;text-decoration-color:var(--rubric);text-decoration-thickness:2px}
 .grid .sel{outline:2px solid var(--lapis);outline-offset:1px}
 .legend{list-style:none;padding:0;margin:.6rem 0 0;display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;font-size:1.05rem}
 .legend li{display:flex;align-items:center;gap:.45rem}
@@ -168,7 +168,7 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
 
       <div id="awaybox">
         <h2 style="margin-top:1.4rem">Dates I am away</h2>
-        <p class="hint">You won't be scheduled on these days.</p>
+        <p class="hint">You won't be scheduled on these days. They save as soon as you add them and show struck through on your calendar.</p>
         <div class="chips" id="away"></div>
         <div class="two">
           <div><label class="q" for="afrom">From</label><input id="afrom" type="date"></div>
@@ -411,13 +411,24 @@ $("login").addEventListener("submit", async (e) => {
 
 $("logout").addEventListener("click", async () => { try { await call("POST", { action: "logout" }); } catch (e) {} me = null; showLogin("You are logged out."); });
 
-$("away").addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (!b) return; away.splice(+b.dataset.i, 1); drawAway(); drawCalendar(); $("pok").textContent = ""; $("perr").textContent = "Press Save changes to keep this."; });
+// Away dates save straight away, like tapping a day on the calendar.
+async function saveAway(before, okMsg) {
+  drawAway(); drawCalendar(); $("pok").textContent = ""; $("perr").textContent = "";
+  try { me = await call("POST", { action: "update", away }); away = (me.away || []).map((a) => ({ ...a })); drawAway(); drawCalendar(); $("pok").textContent = okMsg; }
+  catch (x) { away = before; drawAway(); drawCalendar(); $("perr").textContent = x.status === 401 ? "Please log in again." : x.message; }
+}
+$("away").addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (!b) return; const before = away.map((a) => ({ ...a })); away.splice(+b.dataset.i, 1); saveAway(before, "Removed."); });
 $("aadd").addEventListener("click", () => {
   const f = $("afrom").value, t = $("ato").value;
   if (!f) { $("perr").textContent = "Choose the first day you are away."; return; }
   if (t && t < f) { $("perr").textContent = "The last day comes before the first."; return; }
+  const before = away.map((a) => ({ ...a }));
   away.push({ from: f, to: t && t !== f ? t : "" }); away.sort((a, b) => (a.from < b.from ? -1 : 1));
-  $("afrom").value = $("ato").value = ""; drawAway(); drawCalendar(); $("pok").textContent = ""; $("perr").textContent = "Press Save changes to keep these dates.";
+  $("afrom").value = $("ato").value = "";
+  // Show the month the dates start in, so they can see them marked on the calendar.
+  const t0 = me.today || ymd(new Date()), mdiff = (+f.slice(0, 4) - +t0.slice(0, 4)) * 12 + (+f.slice(5, 7) - +t0.slice(5, 7));
+  if (mdiff >= 0 && (mdiff < offset || mdiff >= offset + 4)) offset = Math.min(MAX_OFFSET, Math.floor(mdiff / 4) * 4);
+  saveAway(before, "Saved. These days are marked on your calendar.");
 });
 
 $("prefs").addEventListener("submit", async (e) => {
