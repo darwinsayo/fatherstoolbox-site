@@ -37,13 +37,20 @@ r = await pub({ name: '  Ann   Lee ', phone: '555-0100', email: 'Ann@Example.com
 ok(r.status === 200 && /ftb_minister=[0-9a-f]{64}; .*HttpOnly; Secure/.test(r.headers.get('set-cookie')), 'good sign-up saved and logged in');
 ok((await pub({ ...good, email: 'ann@example.com' })).status === 409, 'same email cannot sign up twice');
 j = await (await adminGet({ request: admin('GET'), env })).json();
-const su = Object.values(j.data.signups);
-ok(su.length === 1, 'only one sign-up stored (bot dropped)');
-ok(su[0].name === 'Ann Lee' && su[0].phone === '555-0100' && su[0].email === 'ann@example.com' && !JSON.stringify(su[0]).includes('longenough'), 'name and contact kept');
+const su = Object.values(j.data.servers).filter((s) => s.login);
+ok(su.length === 1 && Object.keys(j.data.signups).length === 0, 'straight onto the roster, nothing left waiting (bot dropped)');
+ok(su[0].name === 'Ann Lee' && su[0].phone === '555-0100' && su[0].login === 'ann@example.com' && su[0].active && su[0].joined && !JSON.stringify(su[0]).includes('longenough'), 'name and contact kept');
 ok(su[0].roles.join() === 'Host,Lector', 'roles kept, unknown dropped');
 ok(su[0].freq === 'twice', 'how often kept');
-ok(su[0].times.join() === '0-09:00,6-16:00', 'times kept once each, unknown dropped');
-ok(j.data.servers['s-1'].name === 'Agnes Private', 'schedule untouched');
+ok(su[0].avail.join() === '0-09:00,6-16:00', 'times kept once each, unknown dropped');
+ok(j.data.servers['s-1'].name === 'Agnes Private' && !j.data.servers['s-1'].login, 'others untouched');
+const jn = Object.values(j.data.notices).filter((n) => n.kind === 'join');
+ok(jn.length === 1 && jn[0].name === 'Ann Lee' && j.data.servers[jn[0].sid], 'coordinator gets a join notice');
+
+// someone the coordinator already typed in by name is used, not duplicated
+r = await pub({ ...good, name: 'agnes  private', email: 'agnes@example.com', roles: ['Lector'] });
+j = await (await adminGet({ request: admin('GET'), env })).json();
+ok(r.status === 200 && j.data.servers['s-1'].login === 'agnes@example.com' && j.data.servers['s-1'].roles.join() === 'Lector' && Object.values(j.data.servers).filter((s) => /agnes/i.test(s.name)).length === 1, 'matched by name: ' + JSON.stringify(j.data.servers['s-1']));
 
 // the coordinator's own Mass times are what is offered
 await adminPost({ request: admin('POST', { ops: [{ kind: 'config', body: { recurring: [{ dow: 0, time: '10:30', title: 'Sunday Mass' }] } }] }), env });

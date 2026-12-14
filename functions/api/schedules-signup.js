@@ -5,8 +5,9 @@
 //   POST  { name, email, phone, password, roles: ["Host","Lector"], times: ["6-16:00", "0-09:00"], freq: "often"|"weekly"|"twice"|"monthly", website }
 //         The email and password become the person's login for /schedules/ministers/me/; the reply logs them in.
 //         (picks: [{ mass, role }] for particular open Masses is also accepted.)
-//         -> saves one sign-up in the schedule's `signups`, for the coordinator to add from /schedules/ministers/.
-// Nothing is put on the schedule until the coordinator adds it.
+//         -> puts the person straight on the roster (`servers`) with the roles, Mass times and frequency they gave,
+//            and leaves a "join" notice for the coordinator. If the coordinator already typed in someone with the same
+//            name and no login, that entry is used. They are not placed at any Mass until the coordinator or auto-fill does.
 
 import { MINISTRIES, MAX_TOTAL, load, save } from "./schedules.js";
 import { accountExists, findPerson, normEmail, setPassword, startSession, PASSWORD_MIN, maybeRemind } from "./minister.js";
@@ -97,33 +98,38 @@ export async function onRequestPost({ request, env }) {
     const { data } = await load(env.RSVP_DB, SLUG);
     if (findPerson(data, email).status !== "none" && (await accountExists(env.RSVP_DB, email)))
       return json({ error: "You already have an account with that email. Log in to see your page.", login: true }, 409);
-    const today = parishToday();
-    const offered = new Map(openMasses(data, today).map((m) => [m.id, m]));
-    const seen = new Set();
-    const picks = [];
-    for (const p of Array.isArray(body.picks) ? body.picks.slice(0, 60) : []) {
-      const m = p && offered.get(String(p.mass));
-      if (!m || !ROLES.includes(p.role) || seen.has(m.id + p.role)) continue;
-      seen.add(m.id + p.role);
-      picks.push({ mass: m.id, role: p.role, date: m.date, time: m.time, title: m.title });
-    }
     const allowed = new Set(regularTimes(data).map((t) => t.key));
     const times = [...new Set((Array.isArray(body.times) ? body.times : []).map(String))].filter((k) => allowed.has(k));
-    if (!roles.length && !picks.length) return json({ error: "Please choose EMHC, Lector or both." }, 400);
-    if (!times.length && !picks.length && allowed.size) return json({ error: "Please choose at least one Mass time you are available for." }, 400);
-    const signups = { ...(data.signups || {}) };
+    if (!roles.length) return json({ error: "Please choose EMHC, Lector or both." }, 400);
+    if (!times.length && allowed.size) return json({ error: "Please choose at least one Mass time you are available for." }, 400);
+    const servers = { ...(data.servers || {}) };
     const now = Date.now();
-    const recent = Object.values(signups).filter((s) => s && now - Date.parse(s.created || 0) < 60000).length;
+    const recent = Object.values(servers).filter((s) => s && s.joined && now - Date.parse(s.joined) < 60000).length;
     if (recent >= PER_MINUTE) return json({ error: "Many people are signing up right now. Please try again in a minute." }, 429);
-    if (Object.keys(signups).length >= MAX_PENDING) return json({ error: "The sign-up list is full. Please contact the coordinator." }, 503);
-    const id = "u-" + now.toString(36) + Math.random().toString(36).slice(2, 7);
+    if (Object.keys(servers).length >= MAX_PENDING) return json({ error: "The roster is full. Please contact the coordinator." }, 503);
     const freq = FREQS.includes(body.freq) ? body.freq : "";
-    signups[id] = { name, email, phone, roles: roles.length ? roles : [...new Set(picks.map((p) => p.role))], times, freq, picks, notes, created: new Date(now).toISOString() };
-    const text = JSON.stringify({ ...data, signups });
+    const joined = new Date(now).toISOString();
+    const norm = (x) => String(x || "").replace(/\s+/g, " ").trim().toLowerCase();
+    // Someone the coordinator already entered (with this login, or by name with no login yet) becomes this person.
+    let sid = Object.keys(servers).find((k) => servers[k] && normEmail(servers[k].login) === email)
+      || Object.keys(servers).find((k) => servers[k] && !servers[k].login && norm(servers[k].name) === norm(name));
+    const contact = [email, phone].join(", ");
+    if (sid) {
+      const o = servers[sid];
+      servers[sid] = { ...o, login: email, phone, roles: [...new Set([...(Array.isArray(o.roles) ? o.roles : []), ...roles])], avail: times, freq: freq || o.freq || "", contact: o.contact || contact, active: true, joined };
+    } else {
+      sid = "s-" + now.toString(36) + Math.random().toString(36).slice(2, 7);
+      servers[sid] = { name, level: "Commissioned", login: email, phone, roles, avail: times, freq, contact, away: [], notes, active: true, joined };
+    }
+    const signups = { ...(data.signups || {}) };
+    for (const k of Object.keys(signups)) if (normEmail(signups[k] && signups[k].email) === email) delete signups[k];   // an older waiting sign-up
+    const nid = "n-" + now.toString(36) + Math.random().toString(36).slice(2, 7);
+    const notices = { ...(data.notices || {}), [nid]: { kind: "join", sid, name: servers[sid].name, roles, created: joined } };
+    const text = JSON.stringify({ ...data, servers, signups, notices });
     if (text.length > MAX_TOTAL) return json({ error: "The sign-up list is full. Please contact the coordinator." }, 503);
     await save(env.RSVP_DB, SLUG, text);
     await setPassword(env.RSVP_DB, email, password);
-    return json({ ok: true, times: times.length, picks: picks.length }, 200, { "set-cookie": await startSession(env.RSVP_DB, email) });
+    return json({ ok: true, times: times.length }, 200, { "set-cookie": await startSession(env.RSVP_DB, email) });
   } catch (err) { console.error("signup save failed", err); return json({ error: "Could not send your sign-up. Please try again." }, 500); }
 }
 

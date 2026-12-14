@@ -20,17 +20,17 @@ ok((await me()).status === 401, 'no cookie, no page');
 let r = await signup({ request: new Request('https://x/api/schedules-signup', { method: 'POST', headers: H(), body: JSON.stringify({ name: 'Ann Lee', phone: '555-0100', email: 'ann@example.com', password: 'longenough', roles: ['Host', 'Lector'], times: ['6-16:00'] }) }), env });
 let c = cookieOf(r);
 let j = await (await me(c)).json();
-ok(j.status === 'pending' && j.name === 'Ann Lee' && j.avail.join() === '6-16:00', 'pending page after sign-up: ' + JSON.stringify(j));
+ok(j.status === 'active' && j.name === 'Ann Lee' && j.avail.join() === '6-16:00', 'her own page right after sign-up: ' + JSON.stringify(j));
 
 // the coordinator adds her (as the schedule page does), with a Mass she serves and one with an open place
-const uid = Object.keys((await data()).signups)[0];
+const autoId = Object.keys((await data()).servers)[0];   // the sign-up put her on the roster; re-key her as s-ann for the checks below
 const d1 = soon(3), d2 = soon(5);
 await admin({ ops: [
   { kind: 'servers', id: 's-ann', body: { name: 'Ann Lee', login: 'ann@example.com', phone: '555-0100', roles: ['Host', 'Lector'], avail: ['6-16:00'], away: [], active: true } },
   { kind: 'servers', id: 's-bob', body: { name: 'Bob Secret', roles: ['Host'] } },
   { kind: 'masses', id: 'm1', body: { date: d1, time: '16:00', title: 'Vigil Mass', slots: [{ role: 'Host', sid: 's-ann' }, { role: 'Host', sid: 's-bob' }, { role: 'Lector', sid: '' }] } },
   { kind: 'masses', id: 'm2', body: { date: d2, time: '19:30', title: 'Evening Mass', slots: [{ role: 'Host', sid: 's-bob' }, { role: 'Host', sid: '' }, { role: 'Cup', sid: '' }] } },
-  { kind: 'signups', id: uid, body: null },
+  { kind: 'servers', id: autoId, body: null },
 ] });
 j = await (await me(c)).json();
 ok(j.status === 'active' && j.upcoming.length === 1 && j.upcoming[0].date === d1 && j.upcoming[0].role === 'Host', 'her Masses: ' + JSON.stringify(j.upcoming));
@@ -66,7 +66,7 @@ D = await data();
 ok(r.status === 200 && j.upcoming.length === 0, 'place gone from her page');
 ok(D.masses.m1.slots[0].sid === '' && D.masses.m1.slots[1].sid === 's-bob', 'her place opened, others kept');
 ok(D.servers['s-ann'].away.some((a) => a.from === d1), 'day marked away so auto-fill skips her');
-const n = Object.values(D.notices);
+const n = Object.values(D.notices).filter((x) => x.kind === 'cancel');
 ok(n.length === 1 && n[0].name === 'Ann Lee' && !('reason' in n[0]) && typeof n[0].short === 'boolean' && n[0].role === 'Host', 'coordinator notice: ' + JSON.stringify(n));
 await admin({ ops: [{ kind: 'masses', id: 'm1', body: { ...D.masses.m1, slots: [{ role: 'Host', sid: 's-ann' }, ...D.masses.m1.slots.slice(1)] } }] });
 
