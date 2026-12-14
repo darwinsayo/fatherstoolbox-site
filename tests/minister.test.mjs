@@ -42,6 +42,11 @@ await admin({ ops: [{ kind: 'masses', id: 'm3', body: { date: sun, time: '09:00'
 j = await (await me(c)).json();
 ok(!j.open.some((m) => m.date === sun && m.time === '09:00'), 'Sunday 9 not offered when she only ticked Saturday 4');
 await admin({ ops: [{ kind: 'masses', id: 'm3', body: null }] });
+// a holy day is open to her even though she did not tick "holy"
+await admin({ ops: [{ kind: 'masses', id: 'm4', body: { date: soon(6), time: '19:00', type: 'solemn', title: 'Holy day', slots: [{ role: 'Host', sid: '' }] } }] });
+j = await (await me(c)).json();
+ok(j.open.some((m) => m.id === 'm4' && m.role === 'Host'), 'holy-day place offered to everyone in the role: ' + JSON.stringify(j.open));
+await admin({ ops: [{ kind: 'masses', id: 'm4', body: null }] });
 
 // she updates her own record only
 r = await act({ action: 'update', freq: 'weekly', phone: '555-0199', avail: ['6-16:00', '0-09:00', 'bogus'], away: [{ from: d2, to: '' }, { from: 'x' }] }, c);
@@ -103,7 +108,7 @@ await admin({ ops: [{ kind: 'masses', id: 'm1', body: { ...D.masses.m1, slots: [
   ok(Object.values(D.notices).some((x) => x.kind === 'take' && x.name === 'Cy Free'), 'coordinator told who took it');
 }
 
-// holy days: someone who ticked only weekend times is not offered a holy-day Mass
+// holy days: auto-fill still only places people who ticked holy days (My page offers open holy-day places to all)
 {
   const { availableFor } = await import('../functions/api/minister.js');
   const reg = new Set(['6-16:00']);
