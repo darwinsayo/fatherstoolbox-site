@@ -88,7 +88,14 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
 .legend{list-style:none;padding:0;margin:.6rem 0 0;display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;font-size:1.05rem}
 .legend li{display:flex;align-items:center;gap:.45rem}
 .k{width:1.9rem;height:1.9rem;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.95rem;border:2px solid transparent}
-.detail{min-height:1.5em;margin:.6rem 0 0;font-size:1.1rem}
+.detail{min-height:1.5em;margin:0;font-size:1.1rem}
+.daypop{width:min(440px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;border:1px solid var(--stone-deep);border-top:3px solid var(--gold);border-radius:4px;background:var(--vellum);color:var(--ink);padding:0;box-shadow:0 12px 32px rgba(0,0,0,.28)}
+.dayin{padding:1rem 1.1rem 1.1rem}
+.daypop::backdrop{background:rgba(35,31,28,.5)}
+.dayhd{display:flex;justify-content:space-between;align-items:center;gap:.6rem;margin-bottom:.3rem}
+.dayhd h3{font-weight:600;font-size:1.35rem;margin:0}
+.dayx{min-height:44px;min-width:44px;padding:0;font-size:1.6rem;line-height:1;border:0;background:none;color:var(--ink-soft)}
+.daypop .row button{flex:1 1 auto}
 .detail b{font-weight:600}
 .facts{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:.2rem 1rem;margin:.4rem 0 0}
 .facts dt{color:var(--ink-soft)}
@@ -135,7 +142,10 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
         <li><span class="k open">8</span> Needs someone, I could serve</li>
         <li><span class="k away">8</span> I can't serve</li>
       </ul>
-      <div class="detail" id="detail" role="status"></div>
+      <dialog class="daypop" id="daypop" aria-labelledby="dayhead"><div class="dayin">
+        <div class="dayhd"><h3 id="dayhead"></h3><button type="button" class="dayx" id="dayclose" aria-label="Close">×</button></div>
+        <div class="detail" id="detail" role="status"></div>
+      </div></dialog>
       <h2 style="margin-top:1.2rem">My next Masses</h2>
       <div id="masses"></div>
       <div class="row" id="calrow" hidden><button type="button" id="cal">Add my Masses to my phone's calendar</button></div>
@@ -286,6 +296,10 @@ function drawCalendar() {
   }
   $("months").innerHTML = html;
 }
+const fmtLong = (s) => { const d = parse(s); return `${DOW[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}`; };
+$("dayclose").addEventListener("click", () => $("daypop").close());
+$("daypop").addEventListener("click", (e) => { if (e.target === $("daypop")) $("daypop").close(); });   // tap outside closes
+$("daypop").addEventListener("close", () => { selected = ""; drawCalendar(); });
 function showDay(d) {
   selected = d;
   const t0 = parse((me.today || ymd(new Date())).slice(0, 8) + "01"), dd = parse(d), k = (dd.getFullYear() - t0.getFullYear()) * 12 + dd.getMonth() - t0.getMonth();
@@ -298,7 +312,9 @@ function showDay(d) {
   if (!parts.length) parts.push("Nothing for you this day.");
   const cancels = x.serve.map((m, i) => `<button type="button" class="cx" data-i="${i}">Cancel my ${esc(fmtTime(m.time))} (${esc(ROLE[m.role] || m.role)})</button>`).join("");
   const takes = x.serve.length ? "" : x.open.map((m, i) => `<button type="button" class="primary tk" data-i="${i}">Take the ${esc(fmtTime(m.time))} (${esc(ROLE[m.role] || m.role)})</button>`).join("");
-  $("detail").innerHTML = `<p><b>${esc(fmtDate(d))}.</b> ${parts.join(" ")}</p><div class="row">${takes}${x.serve.length ? cancels : `<button type="button" id="toggle" class="${x.away || takes ? "" : "primary"}">${x.away ? "I can serve this day after all" : "I can’t serve this day"}</button>`}</div><div id="cxbox"></div>`;
+  $("dayhead").textContent = fmtLong(d);
+  if (!$("daypop").open) $("daypop").showModal();
+  $("detail").innerHTML = `<p>${parts.join(" ")}</p><div class="row">${takes}${x.serve.length ? cancels : `<button type="button" id="toggle" class="${x.away || takes ? "" : "primary"}">${x.away ? "I can serve this day after all" : "I can’t serve this day"}</button>`}</div><div id="cxbox"></div>`;
   if ($("toggle")) $("toggle").onclick = () => toggleAway(d);
   $("detail").querySelectorAll(".cx").forEach((b) => b.onclick = () => askCancel(x.serve[+b.dataset.i], d));
   $("detail").querySelectorAll(".tk").forEach((b) => b.onclick = () => takePlace(x.open[+b.dataset.i], d, b));
@@ -362,7 +378,7 @@ $("news").addEventListener("click", async (e) => {
   try { me = await call("POST", { action: "read", id: b.dataset.read }); render(); }
   catch (x) { b.disabled = false; b.textContent = x.message + " Try again"; }
 });
-$("masses").addEventListener("click", (e) => { const b = e.target.closest("button[data-cx]"); if (!b) return; showDay(b.dataset.cx); $("detail").scrollIntoView({ behavior: "smooth", block: "center" }); });
+$("masses").addEventListener("click", (e) => { const b = e.target.closest("button[data-cx]"); if (!b) return; showDay(b.dataset.cx); });
 $("months").addEventListener("click", (e) => { const b = e.target.closest("button[data-d]"); if (b) showDay(b.dataset.d); });
 
 function drawAway() {
@@ -379,7 +395,6 @@ function openWanted() {
   if (!date) return;
   showDay(date);
   if (!m) $("detail").insertAdjacentHTML("afterbegin", '<p class="err">Thank you! Someone has already taken that place.</p>');
-  $("masses-card").scrollIntoView({ behavior: "smooth" });
 }
 // First-visit walkthrough. Steps for cards that are hidden (no announcements, still waiting) are skipped.
 const TOUR = [
