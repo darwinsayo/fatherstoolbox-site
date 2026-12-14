@@ -115,7 +115,8 @@ export async function onRequestPost({ request, env }) {
       || Object.keys(servers).find((k) => servers[k] && !servers[k].login && norm(servers[k].name) === norm(name));
     const contact = [email, phone].join(", ");
     if (sid) {
-      const o = servers[sid];
+      // Claiming an entry by name never carries coordinator access with it; only a login the coordinator set up does.
+      const o = servers[sid].login ? servers[sid] : { ...servers[sid], coordinator: false };
       servers[sid] = { ...o, login: email, phone, roles: [...new Set([...(Array.isArray(o.roles) ? o.roles : []), ...roles])], avail: times, freq: freq || o.freq || "", contact: o.contact || contact, active: true, joined };
     } else {
       sid = "s-" + now.toString(36) + Math.random().toString(36).slice(2, 7);

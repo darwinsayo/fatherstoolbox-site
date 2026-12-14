@@ -110,7 +110,7 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
       <p class="eyebrow" id="parish">Extraordinary Ministers and Lectors</p>
       <h1 id="hello">My page</h1>
     </div>
-    <div class="hbtns"><button type="button" class="link out" id="tour" hidden>Show me around</button><button type="button" class="link out" id="logout" hidden>Log out</button></div>
+    <div class="hbtns"><button type="button" class="link out" id="coord" hidden>Coordinator page</button><button type="button" class="link out" id="tour" hidden>Show me around</button><button type="button" class="link out" id="logout" hidden>Log out</button></div>
   </header>
 
   <form id="login" class="card" novalidate hidden>
@@ -225,12 +225,12 @@ async function call(method, body) {
 }
 
 function showLogin(msg) {
-  $("me").hidden = true; $("logout").hidden = true; $("tour").hidden = true; $("login").hidden = false;
+  $("me").hidden = true; $("logout").hidden = true; $("tour").hidden = true; $("coord").hidden = true; $("login").hidden = false;
   $("hello").textContent = "My page"; $("lerr").textContent = msg || "";
 }
 
 function render() {
-  $("login").hidden = true; $("me").hidden = false; $("logout").hidden = false; $("tour").hidden = me.status === "none";
+  $("login").hidden = true; $("me").hidden = false; $("logout").hidden = false; $("coord").hidden = !me.coordinator; $("tour").hidden = me.status === "none";
   if (me.parish) $("parish").textContent = me.parish + " · Extraordinary Ministers and Lectors";
   if (me.status === "none") {
     $("hello").textContent = "My page";
@@ -241,7 +241,7 @@ function render() {
   }
   const an = me.announcements || [];
   $("news").hidden = !an.length;
-  $("news").innerHTML = `<h2>Announcements</h2>` + an.map((a) => `<article class="${a.read ? "seen" : ""}"><h3>${esc(a.title || "Announcement")}</h3><p class="when">${a.created ? esc(fmtDate(a.created.slice(0, 10))) : ""}</p><p class="body">${esc(a.text)}</p>${a.read ? `<p class="readmark">✓ You have read this</p>` : `<button type="button" class="readbtn" data-read="${esc(a.id)}">I’ve read this</button>`}</article>`).join("");
+  $("news").innerHTML = `<h2>Announcements</h2>` + an.map((a) => `<article class="${a.read ? "seen" : ""}"><h3>${esc(a.title || "Announcement")}</h3><p class="when">${[a.created ? fmtDate(a.created.slice(0, 10)) : "", a.by ? "From " + a.by : ""].filter(Boolean).map(esc).join(" · ")}</p><p class="body">${esc(a.text)}</p>${a.read ? `<p class="readmark">✓ You have read this</p>` : `<button type="button" class="readbtn" data-read="${esc(a.id)}">I’ve read this</button>`}</article>`).join("");
   $("hello").textContent = `Welcome, ${String(me.name || "").split(" ")[0] || "friend"}`;
   $("pending").hidden = me.status !== "pending";
   $("masses-card").hidden = me.status === "pending";
@@ -424,6 +424,8 @@ $("login").addEventListener("submit", async (e) => {
   btn.disabled = false;
 });
 
+// The coordinator (named on the roster) opens the coordinator page with this same login.
+$("coord").addEventListener("click", () => { location.href = "/schedules/ministers/"; });
 $("logout").addEventListener("click", async () => { try { await call("POST", { action: "logout" }); } catch (e) {} me = null; showLogin("You are logged out."); });
 
 // Away dates save straight away, like tapping a day on the calendar.

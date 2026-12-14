@@ -263,5 +263,36 @@ ok((await act({ action: 'login', email: 'bob@example.com', password: 'bobpasswor
 await act({ action: 'setpw', sid: 's-bob', email: 'bob@example.com', password: 'resetpass1' }, '', { 'x-admin-password': 'secret' });
 ok((await act({ action: 'login', email: 'bob@example.com', password: 'resetpass1' })).status === 200, 'coordinator reset clears the pause');
 
+// a named coordinator's own login opens the coordinator schedule; other ministers' logins do not
+{
+  const bob = cookieOf(await act({ action: 'login', email: 'bob@example.com', password: 'resetpass1' }));
+  const asCookie = (ck, method = 'GET', body) => (method === 'GET' ? adminGet : adminPost)({ request: new Request('https://x/api/schedules?m=ministers', { method, headers: H(ck), body: body ? JSON.stringify(body) : undefined }), env });
+  ok((await asCookie(bob)).status === 401, 'a minister who is not the coordinator is refused');
+  ok((await act({ action: 'update', coordinator: true }, bob)).status === 200 && !(await data()).servers['s-bob'].coordinator, 'a minister cannot make themselves coordinator');
+  const D0 = await data();
+  await admin({ ops: [{ kind: 'servers', id: 's-bob', body: { ...D0.servers['s-bob'], coordinator: true } }] });
+  r = await asCookie(bob);
+  j = await r.json();
+  ok(r.status === 200 && j.me && j.me.name === 'Bob Secret' && j.data.servers['s-ann'], 'the coordinator opens the schedule with their own login: ' + JSON.stringify(j.me));
+  r = await asCookie(bob, 'POST', { ops: [{ kind: 'config', body: { ...(j.data.config || {}), parish: 'St. Cecilia' } }] });
+  ok(r.status === 200, 'and can save changes');
+  ok((await (await me(bob)).json()).coordinator === true, 'their own page knows they are the coordinator');
+  ok((await (await me(c)).json()).coordinator === false, 'others are not');
+  ok((await adminGet({ request: new Request('https://x/api/schedules?m=ministers', { headers: { 'x-admin-password': 'secret' } }), env })).status === 200, 'the shared password still works');
+  const D1 = await data();
+  await admin({ ops: [{ kind: 'servers', id: 's-bob', body: { ...D1.servers['s-bob'], active: false } }] });
+  ok((await asCookie(bob)).status === 401, 'an inactive coordinator is refused');
+  await admin({ ops: [{ kind: 'servers', id: 's-bob', body: { ...D1.servers['s-bob'], active: true } }] });
+  await act({ action: 'logout' }, bob);
+  ok((await asCookie(bob)).status === 401, 'logged out, refused');
+  await admin({ ops: [{ kind: 'servers', id: 's-zed', body: { name: 'Zed Name', coordinator: true, roles: ['Host'], active: true } }] });
+  await signup({ request: new Request('https://x/api/schedules-signup', { method: 'POST', headers: H(), body: JSON.stringify({ name: 'Zed Name', phone: '555-0101', email: 'zed@example.com', password: 'longenough', roles: ['Host'], times: ['6-16:00'] }) }), env });
+  ok((await data()).servers['s-zed'].login === 'zed@example.com' && (await data()).servers['s-zed'].coordinator === false, 'signing up under a coordinator\'s name does not give coordinator access');
+  await admin({ ops: [{ kind: 'servers', id: 's-zed', body: null }] });
+  const { signOff, replyTo } = await import('../functions/api/minister.js');
+  const D2 = await data();
+  ok(signOff(D2)[0] === 'Bob Secret, coordinator' && replyTo(D2).reply_to[0] === 'bob@example.com', 'emails are signed by and reply to the coordinator: ' + JSON.stringify(signOff(D2)));
+}
+
 console.log(fails ? `${fails} failed` : 'all minister checks passed');
 process.exit(fails ? 1 : 0);
