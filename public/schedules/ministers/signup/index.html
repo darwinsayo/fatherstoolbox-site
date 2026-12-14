@@ -52,7 +52,6 @@ button.primary[disabled]{opacity:.6;cursor:default}
 .btnlink:hover{background:var(--wine-deep)}
 .err a{color:var(--wine);font-weight:600}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
-.tourlink{font:inherit;font-style:italic;color:var(--wine);font-weight:600;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
 .foot{color:var(--ink-soft);font-style:italic;font-size:1.05rem;margin-top:1.2rem}
 @media(max-width:560px){.day{grid-template-columns:1fr}.dname{padding-top:0}}
 </style>
@@ -63,7 +62,7 @@ button.primary[disabled]{opacity:.6;cursor:default}
     <p class="eyebrow" id="parish">Extraordinary Ministers and Lectors</p>
     <h1>Sign up to serve</h1>
     <p class="lede">Tell us how to reach you, whether you serve as an Extraordinary Minister of Holy Communion, a lector or both, and which Masses you can usually serve. When you send it, you go straight to your own page.</p>
-    <p class="hint" style="margin-top:.6rem">Already signed up? <a href="/schedules/ministers/me/" style="color:var(--wine);font-weight:600">Log in to your page</a> · <button type="button" class="tourlink" id="tour">Show me how to sign up</button></p>
+    <p class="hint" style="margin-top:.6rem">Already signed up? <a href="/schedules/ministers/me/" style="color:var(--wine);font-weight:600">Log in to your page</a></p>
   </header>
 
   <form id="form" class="card" novalidate>
@@ -113,7 +112,6 @@ button.primary[disabled]{opacity:.6;cursor:default}
   </form>
 
 </div>
-<script src="/schedules/ministers/tour.js"></script>
 <script>
 {
 const $ = (id) => document.getElementById(id);
@@ -156,16 +154,7 @@ $("form").addEventListener("submit", async (e) => {
     location.href = "/schedules/ministers/me/";
   } catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = "Send my sign-up"; }
 });
-const TOUR = [
-  { title: "Welcome! Here is how to sign up", text: "It takes about two minutes. We will walk you through each part of the form. You can skip this at any time." },
-  { el: "#t-contact", title: "Tell us how to reach you", text: "Type your name, phone and email. Then choose a password. Your email and this password are how you log in to your own page later, so keep them somewhere safe." },
-  { el: "#t-roles", title: "Choose how you serve", text: "Tick Extraordinary Minister, Lector, or both." },
-  { el: "#t-times", title: "Tick the Masses you can make", text: "Tick every regular Mass you could usually serve. The coordinator will only schedule you at these times, and you can change them later." },
-  { el: "#t-freq", title: "Say how often", text: "Pick how often you would like to serve. The schedule will try not to give you more than that." },
-  { el: "#send", title: "Send it", text: "Tap Send and you go straight to your own page. You are on the roster right away, and your Masses show there as soon as you are scheduled." },
-];
-$("tour").addEventListener("click", () => ftbTour.start("signup", TOUR, { force: true }));
-list().finally(() => ftbTour.start("signup", TOUR));
+list();
 }
 </script>
 </body>
