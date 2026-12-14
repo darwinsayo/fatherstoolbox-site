@@ -116,7 +116,8 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
   <div class="top"><div><h1 id="pname">Extraordinary Ministers and Lectors</h1><div class="sub">Schedule for Masses and homebound visits</div></div><div id="status">Loading…</div></div>
   <nav aria-label="Sections"><a href="#glance">At a glance</a><a href="#schedule">Schedule</a><a href="#servers">Ministers</a><a href="#masses">Masses &amp; times</a><a href="#news">Announcements</a><a href="#share">Print &amp; share</a></nav>
 </div></header>
-<section id="gate" class="band"><form id="gform" class="box gate"><h2>Enter the password</h2><p class="mute">This schedule is private. Type the password you were given for the parish tools.</p><label class="f">Password<input id="pw" type="password" autocomplete="current-password" required></label><button type="submit" class="pri">Open the schedule</button><p id="gerr" class="gerr" role="alert"></p></form></section>
+<section id="gate" class="band"><form id="gform" class="box gate"><h2>Enter the password</h2><p class="mute">This schedule is private. Type the password you were given for the parish tools.</p><label class="f">Password<input id="pw" type="password" autocomplete="current-password" required></label><button type="submit" class="pri">Open the schedule</button><p id="gerr" class="gerr" role="alert"></p></form>
+<form id="cform" class="box gate" style="margin-top:18px"><h2>Or use your own login</h2><p class="mute">The coordinator can open this page with the same email and password they use for their own minister page.</p><label class="f">Email<input id="cemail" type="email" autocomplete="username" required></label><label class="f">Password<input id="cpw" type="password" autocomplete="current-password" required></label><button type="submit">Log in</button><p id="cerr" class="gerr" role="alert"></p></form></section>
 <main class="band" id="main" hidden><div class="wrap" id="view"></div></main>
 <dialog id="dlg"><form id="dform" method="dialog"></form></dialog>
 <div id="toast" role="status"><span id="tmsg"></span><button type="button" id="tundo">Undo</button></div>
@@ -165,7 +166,7 @@ function feasts(from){const out=[],y0=+from.slice(0,4);
  const end=addDays(from,380);return out.filter(f=>f[0]>=from&&f[0]<=end).sort((a,b)=>a[0]<b[0]?-1:1)}
 
 /* state & storage */
-const S={config:null,servers:{},masses:{},signups:{},notices:{},announcements:{}};
+const S={config:null,servers:{},masses:{},signups:{},notices:{},announcements:{},me:null};
 let db=null,mode='local',ro=false,dl=null,loaded={servers:false,masses:false,config:false};
 const LS='emhc-schedule-v1';
 const cfg=()=>{const c=S.config||{};return{...c,parish:c.parish||'',presets:{...DEFAULT_CONFIG.presets,...(c.presets||{})},recurring:Array.isArray(c.recurring)?c.recurring:DEFAULT_CONFIG.recurring}};
@@ -190,17 +191,18 @@ async function flush(){if(saving||!pending.length)return;saving=true;const ops=p
  saving=false;if(pending.length&&!ptimer)flush()}
 async function refresh(){if(saving||pending.length||dlg.open||document.visibilityState!=='visible')return;try{const j=await api('GET');if(j.updated_at!==stamp){take(j);render()}}catch(e){if(e.status===401)lock('Type the password again to keep working.')}}
 function lock(msg){$('#main').hidden=true;$('#gate').hidden=false;$('#gerr').textContent=msg||'';try{localStorage.removeItem(PW_KEY)}catch(e){}}
-async function unlock(p){pw=p;const j=await api('GET');take(j);try{localStorage.setItem(PW_KEY,p)}catch(e){}$('#gate').hidden=true;$('#main').hidden=false;mode='api';status('All changes saved');render();if(pending.length)flush()}
+async function unlock(p){pw=p;const j=await api('GET');take(j);S.me=j.me||null;try{if(p)localStorage.setItem(PW_KEY,p)}catch(e){}$('#gate').hidden=true;$('#main').hidden=false;mode='api';status('All changes saved');render();if(pending.length)flush()}
 let undo=[];
 function change(list,msg){if(ro)return;const g=list.map(c=>({kind:c.kind,id:c.id,prev:c.kind==='config'?S.config:(S[c.kind][c.id]||null)}));undo.push(g);if(undo.length>30)undo.shift();
  for(const c of list)apply(c.kind,c.id,c.body);render();if(msg)toast(msg,true)}
 function doUndo(){const g=undo.pop();if(!g)return;for(const c of g)apply(c.kind,c.id,c.prev?JSON.parse(JSON.stringify(c.prev)):null);render();toast('Undone')}
 let tt;function toast(m,u){$('#tmsg').textContent=m;$('#tundo').style.display=u?'':'none';$('#toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>$('#toast').style.display='none',6000)}
-function status(t){$('#status').textContent=t}
+function status(t){$('#status').textContent=S.me&&t?`${S.me.name} · ${t}`:t}
 
 /* helpers */
 const servers=()=>Object.entries(S.servers).map(([id,s])=>({...s,id})).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
 const masses=(from,to)=>Object.entries(S.masses).map(([id,m])=>({...m,id})).filter(m=>isDate(m.date)&&(!from||m.date>=from)&&(!to||m.date<=to)).sort((a,b)=>(a.date+a.time)<(b.date+b.time)?-1:1);
+const coords=()=>servers().filter(s=>s.coordinator===true&&s.active!==false&&!s.sample);
 const sname=id=>S.servers[id]?.name||'(removed)';
 const away=(s,d)=>(s.away||[]).some(a=>d>=a.from&&d<=(a.to||a.from));
 const qual=(s,r)=>(s.roles||[]).includes(r);
@@ -287,7 +289,7 @@ function vNews(){const list=news();
  <div class="row" style="margin-top:10px"><button type="button" class="pri" data-act="postnews">Post announcement</button></div></section>`}
  <h2 style="font-size:32px">Announcements</h2>
  ${list.length?list.map(a=>`<article class="box ann${a.until&&a.until<today?' old':''}" style="margin-top:14px"><div class="bar" style="margin:0"><h3 style="margin:0">${esc(a.title||'Announcement')}</h3>${ro?'':`<div class="row">${a.emailed?'':`<button type="button" data-act="mailnews" data-n="${esc(a.id)}"${mode==='api'?'':' disabled'}>Email it</button>`}<button type="button" class="link" data-act="delnews" data-n="${esc(a.id)}">Delete</button></div>`}</div>
-  <p class="mute" style="margin:4px 0 8px">Posted ${esc(fmtDate(String(a.created||'').slice(0,10)))}${a.until?(a.until<today?' · no longer showing':` · showing until ${esc(fmtDate(a.until))}`):' · showing until deleted'}${a.emailed?` · emailed to ${a.emailed}`:''}</p>
+  <p class="mute" style="margin:4px 0 8px">Posted ${esc(fmtDate(String(a.created||'').slice(0,10)))}${a.by?` by ${esc(a.by)}`:''}${a.until?(a.until<today?' · no longer showing':` · showing until ${esc(fmtDate(a.until))}`):' · showing until deleted'}${a.emailed?` · emailed to ${a.emailed}`:''}</p>
   <p style="white-space:pre-wrap;margin:0">${esc(a.text||'')}</p>${readBy(a)}</article>`).join(''):'<div class="empty">No announcements yet.</div>'}`}
 function mailBox(){if(ro)return '';const c=cfg(),sent=c.sent;
  if(mailAsk)return `<div class="note"><span>The schedule is filled. When it looks right, email every minister their dates${c.secretary?` and send the secretary the master list and the monthly PDFs for the sacristy`:''} (${esc(fmtDate(mailAsk.from))} to ${esc(fmtDate(mailAsk.to))}).${c.secretary?'':' <a href="#masses">Add the secretary’s email</a> to send them the PDFs too.'}</span><span class="row"><button type="button" class="pri" data-act="sendsched" data-from="${esc(mailAsk.from)}" data-to="${esc(mailAsk.to)}"${mode==='api'?'':' disabled'}>Email the schedule</button><button type="button" data-act="nomail">Not yet</button></span></div>`;
@@ -332,7 +334,8 @@ function vGlance(){const c=cfg(),soon=addDays(today,27),dl=dayLoad(),ss=servers(
  const row=(main,sub,btns)=>`<li class="gi"><div><div>${main}</div>${sub?`<div class="tag">${sub}</div>`:''}</div>${btns?`<div class="gb">${btns}</div>`:''}</li>`;
  const dayBtn=d=>`<button type="button" data-act="goday" data-d="${esc(d)}">Show day</button>`;
  const dropBtn=id=>ro?'':`<button type="button" class="link" data-act="dropcx" data-n="${esc(id)}">Dismiss</button>`;
- return `<h2 class="gh">At a glance</h2><p class="mute" style="margin:2px 0 16px">${esc(fmtDate(today))}. What needs your attention, with a link to fix each one.</p>
+ return `<h2 class="gh">At a glance</h2><p class="mute" style="margin:2px 0 ${coords().length?16:10}px">${esc(fmtDate(today))}. What needs your attention, with a link to fix each one.${coords().length?` Coordinator: ${esc(coords().map(x=>x.name).join(' and '))}.`:''}</p>
+ ${!coords().length&&!ro?`<div class="note"><span>No coordinator is named yet. Open your own entry on the Ministers tab and tick <b>Coordinator</b>, so your own login opens this page and your name signs the emails.</span><a class="btn" href="#servers">Ministers</a></div>`:''}
  <div class="gtiles">${tile(nOpen,`open place${nOpen===1?'':'s'} in the next 4 weeks`,nOpen?'warn':'ok','#g-open')}${tile(nAtt,`to look at`,cx.length?'bad':nAtt?'warn':'ok','#g-att')}${annRead?tile(`${annRead.yes}/${annRead.all}`,'read the latest announcement',annRead.no.length?'warn':'ok','#g-ann'):''}${tile(off.length,`not at their usual pace in ${MONTHNAME[+ym.slice(5)-1]}`,off.some(x=>x.over)?'bad':off.length?'warn':'ok','#g-load')}${tile(end?(left<=30?`${left} days`:esc(fmtDate(end))):'None',end?'schedule runs until':'schedule created yet',!end||left<=30?'bad':left<=45?'warn':'ok','#g-end')}</div>
  <div class="gcols">
  <div class="gcol">
@@ -381,7 +384,7 @@ function massCard(m,dl,ss,f){const sl=slotsOf(m),labs=roleLabels(sl),lc=LC[m.col
  ${ro?'':`<div class="macts"><button type="button" class="link" data-act="editmass" data-m="${esc(m.id)}">Edit Mass &amp; stations</button><button type="button" class="link" data-act="clearmass" data-m="${esc(m.id)}">Clear names</button><button type="button" class="link" data-act="delmass" data-m="${esc(m.id)}">Delete</button></div>`}</article>`}
 
 function vServers(){const ss=servers(),{c,last}=counts(today,addDays(today,30));const next={};for(const m of masses(today))for(const x of slotsOf(m))if(x.sid&&!next[x.sid])next[x.sid]=m.date;
- const rows=ss.map(s=>`<tr><td><b>${esc(s.name)}</b>${s.sample?' <span class="tag">sample</span>':''}${s.active===false?' <span class="tag">inactive</span>':''}${s.login?' <span class="tag">has login</span>':''}${s.contact?`<div class="tag">${esc(s.contact)}</div>`:''}</td>
+ const rows=ss.map(s=>`<tr><td><b>${esc(s.name)}</b>${s.sample?' <span class="tag">sample</span>':''}${s.active===false?' <span class="tag">inactive</span>':''}${s.coordinator===true?' <span class="flag warn">coordinator</span>':''}${s.login?' <span class="tag">has login</span>':''}${s.contact?`<div class="tag">${esc(s.contact)}</div>`:''}</td>
  <td>${esc(s.level||'')}</td><td><div class="chips">${(s.roles||[]).map(r=>`<span class="chip">${esc(ROLES[r]||r)}</span>`).join('')}</div></td>
  <td>${(s.avail||[]).length?esc(s.avail.map(alabel).filter(Boolean).join(', ')):'<span class="mute">Any</span>'}${s.freq?`<div class="tag">${esc(FREQ[s.freq]||'')}</div>`:''}</td>
  <td class="n">${c[s.id]||0}</td><td>${next[s.id]?esc(fmtDate(next[s.id])):'<span class="mute">None</span>'}</td><td>${last[s.id]?esc(fmtDate(last[s.id])):''}</td>
@@ -447,6 +450,7 @@ function srvDlg(id){const s=id?S.servers[id]:{name:'',level:'Commissioned',roles
  const awHtml=()=>aw.map((a,i)=>`<span class="chip">${esc(fmtDate(a.from))}${a.to&&a.to!==a.from?' – '+esc(fmtDate(a.to)):''}<button type="button" data-rmaway="${i}" aria-label="Remove">×</button></span>`).join('')||'<span class="mute">None</span>';
  openDlg(`<h2>${id?'Edit minister':'Add a minister'}</h2><label class="f">Name<input name="name" required value="${esc(s.name)}"></label>
  <div class="row"><label class="f">Level<select name="level">${LEVELS.map(l=>`<option${s.level===l?' selected':''}>${l}</option>`).join('')}</select></label><label class="row" style="align-items:center;gap:6px;min-height:44px"><input type="checkbox" name="active" style="min-height:0"${s.active!==false?' checked':''}> Active</label></div>
+ <label style="display:flex;align-items:start;gap:8px"><input type="checkbox" name="coordinator" style="min-height:0;margin-top:6px;flex:none"${s.coordinator===true?' checked':''}> <span><b>Coordinator</b><br><span class="mute" style="font-size:15px">Their own login opens this page, and their name signs announcements and schedule emails.</span></span></label>
  <label class="f">Contact (phone or email)<input name="contact" value="${esc(s.contact)}"></label>
  <div><b>Serves</b><div class="rc">${ROLE_ORDER.map(r=>`<label><input type="checkbox" name="role" value="${r}" style="min-height:0"${(s.roles||[]).includes(r)?' checked':''}> ${ROLES[r]}</label>`).join('')}</div></div>
  <div><b>Available for</b> <span class="mute">(none ticked means any time)</span><div class="rc">${[...cfg().recurring.map(r=>r.dow+'-'+r.time),'holy'].map(k=>{return `<label><input type="checkbox" name="avail" value="${esc(k)}" style="min-height:0"${(s.avail||[]).includes(k)?' checked':''}> ${esc(alabel(k))}</label>`}).join('')}</div></div>
@@ -455,7 +459,7 @@ function srvDlg(id){const s=id?S.servers[id]:{name:'',level:'Commissioned',roles
  <label class="f">Notes<input name="notes" value="${esc(s.notes)}" placeholder="e.g. Serves with spouse; prefers Sunday 10:30"></label>
  ${id&&mode==='api'?`<div class="lg"><b>Login for their own page</b><p class="mute" id="lgnow" style="margin:2px 0 6px">${s.login?`Logs in with ${esc(s.login)}. Set a new password here if they forget theirs.`:'No login yet. Give their email and a starting password, then tell them both.'}</p>
  <div class="row"><label class="f">Email<input type="email" id="lgemail" value="${esc(s.login||(String(s.contact||'').match(/[^\s,;]+@[^\s,;]+/)||[''])[0])}"></label><label class="f">${s.login?'New password':'Password'}<input type="text" id="lgpw" autocomplete="off" placeholder="8 characters or more"></label><button type="button" id="lgset">${s.login?'Set password':'Create login'}</button></div><p class="mute" id="lgmsg" role="status" style="margin:4px 0 0"></p></div>`:''}`,fd=>{const name=String(fd.get('name')||'').trim();if(!name)return false;
-  const body={...s,name,level:fd.get('level'),active:!!fd.get('active'),contact:String(fd.get('contact')||'').trim(),roles:fd.getAll('role'),avail:fd.getAll('avail'),freq:String(fd.get('freq')||''),away:aw,notes:String(fd.get('notes')||'').trim()};
+  const body={...s,name,level:fd.get('level'),active:!!fd.get('active'),coordinator:!!fd.get('coordinator'),contact:String(fd.get('contact')||'').trim(),roles:fd.getAll('role'),avail:fd.getAll('avail'),freq:String(fd.get('freq')||''),away:aw,notes:String(fd.get('notes')||'').trim()};
   change([{kind:'servers',id:id||'s-'+uid(),body}],id?'Minister updated':'Minister added');return true});
  if(id)$('#dextra').innerHTML='<button type="button" class="link" id="delsrv">Remove from roster</button>';
  $('#awadd').onclick=()=>{const f=$('#awf').value,t=$('#awt').value||f;if(!isDate(f))return;aw.push({from:f<=t?f:t,to:f<=t?t:f});aw.sort((a,b)=>a.from<b.from?-1:1);$('#awl').innerHTML=awHtml();$('#awf').value='';$('#awt').value=''};
@@ -502,7 +506,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  else if(a==='dropsu'){const u=S.signups[b.dataset.u];if(u)change([{kind:'signups',id:b.dataset.u,body:null}],`Sign-up from ${u.name} dismissed`)}
  else if(a==='copysu')copy(SIGNUP_URL);
  else if(a==='postnews'){const t=$('#ntitle').value.trim(),x=$('#ntext').value.trim(),u=$('#nuntil').value,m=$('#nmail').checked;if(!t&&!x){toast('Write a title or a message.');return}
-  const id='a-'+uid();change([{kind:'announcements',id,body:{title:t,text:x,until:isDate(u)?u:'',created:new Date().toISOString()}}],'Announcement posted');if(m)setTimeout(async()=>{await flush();mailNews(id)},50)}
+  const id='a-'+uid(),by=S.me?S.me.name:(coords()[0]||{}).name||'';change([{kind:'announcements',id,body:{title:t,text:x,until:isDate(u)?u:'',created:new Date().toISOString(),...(by?{by}:{})}}],'Announcement posted');if(m)setTimeout(async()=>{await flush();mailNews(id)},50)}
  else if(a==='mailnews'){if(confirmMail(b))mailNews(b.dataset.n)}
  else if(a==='delnews')change([{kind:'announcements',id:b.dataset.n,body:null}],'Announcement deleted');
  else if(a==='setper'){const f=$('#pfrom').value,t=$('#pto').value;if(!isDate(f)||!isDate(t)||t<f){toast('Choose a start and an end date.');return}const c=cfg();change([{kind:'config',id:'main',body:{...c,period:{from:f,to:t}}}],'Schedule dates saved')}
@@ -543,7 +547,13 @@ const MIME={csv:'text/csv',html:'text/html',ics:'text/calendar'};
 dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:(MIME[filename.split('.').pop()]||'text/plain')+';charset=utf-8'}));a.download=filename;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);return{status:'saved'}}};
 setRange('4m');render();status('');
 $('#gform').addEventListener('submit',async e=>{e.preventDefault();const p=$('#pw').value;if(!p)return;$('#gerr').textContent='Opening…';try{await unlock(p);$('#gerr').textContent='';$('#pw').value=''}catch(x){$('#gerr').textContent=x.message}});
-(async()=>{let saved='';try{saved=localStorage.getItem(PW_KEY)||''}catch(e){}if(saved){try{await unlock(saved)}catch(e){lock(e.status===401?'':e.message)}}})();
+(async()=>{let saved='';try{saved=localStorage.getItem(PW_KEY)||''}catch(e){}if(saved){try{await unlock(saved);return}catch(e){lock(e.status===401?'':e.message)}}
+ // The named coordinator may already be logged in on their own minister page: that login opens this page too.
+ try{await unlock('')}catch(e){}})();
+$('#cform').addEventListener('submit',async e=>{e.preventDefault();const em=$('#cemail').value.trim(),p=$('#cpw').value;if(!em||!p)return;$('#cerr').textContent='Logging in…';
+ try{const r=await fetch(MINISTER_API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'login',email:em,password:p})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Could not log in.');
+  try{await unlock('');$('#cerr').textContent='';$('#cpw').value=''}catch(x){$('#cerr').textContent=x.status===401?'You are logged in, but your login is not set as the coordinator. Use the password above, then tick “Coordinator” on your entry under Ministers.':x.message}}
+ catch(x){$('#cerr').textContent=x.message}});
 setInterval(refresh,30000);document.addEventListener('visibilitychange',refresh);
 addEventListener('beforeunload',e=>{if(pending.length||saving){e.preventDefault();e.returnValue=''}});
 }

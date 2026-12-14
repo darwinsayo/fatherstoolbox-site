@@ -19,7 +19,7 @@
 // Accounts and sessions live in RSVP_DB (tables minister_accounts and minister_sessions, created on first use).
 // Passwords are stored only as PBKDF2-SHA256 hashes. The session cookie holds a random token; only its hash is stored.
 
-import { MINISTRIES, MAX_TOTAL, load, save, authorized } from "./schedules.js";
+import { MINISTRIES, MAX_TOTAL, load, save, authorized, coordinators } from "./schedules.js";
 import { makePdf, toBase64 } from "./schedule-pdf.js";
 
 const SLUG = MINISTRIES.ministers;
@@ -42,6 +42,17 @@ export const normEmail = (v) => clean(v, 120).toLowerCase();
 export const validEmail = (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
 export const PASSWORD_MIN = 8;
 const isDate = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+
+// Emails end with the coordinator's name (when one is named on the roster) and the parish, and replies go to the coordinator.
+export function signOff(data) {
+  const parish = clean(data.config && data.config.parish, 120);
+  const names = coordinators(data).map((c) => clean(c.name, 100)).filter(Boolean);
+  return [...(names.length ? [`${names.join(" and ")}, ${names.length > 1 ? "coordinators" : "coordinator"}`] : []), parish ? `${parish} · Extraordinary Ministers and Lectors` : "Extraordinary Ministers and Lectors"];
+}
+export function replyTo(data) {
+  const to = coordinators(data).map((c) => c.email).filter(validEmail);
+  return to.length ? { reply_to: to } : {};
+}
 
 function json(body, status = 200, headers = {}) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex", ...headers } });
@@ -134,7 +145,7 @@ function currentAnnouncements(data, who) {
   const t = today();
   return Object.entries(data.announcements || {}).filter(([, a]) => a && (!a.until || a.until >= t))
     .sort(([, a], [, b]) => String(b.created).localeCompare(String(a.created)))
-    .map(([id, a]) => ({ id, title: clean(a.title, 150), text: String(a.text || "").slice(0, 4000), created: a.created || "", read: !!(who && a.reads && a.reads[who]) }));
+    .map(([id, a]) => ({ id, by: clean(a.by, 100), title: clean(a.title, 150), text: String(a.text || "").slice(0, 4000), created: a.created || "", read: !!(who && a.reads && a.reads[who]) }));
 }
 
 function today() {
@@ -149,7 +160,7 @@ function page(data, email) {
   const base = { status: found.status, email, parish: clean(data.config && data.config.parish, 120), times: regularTimes(data), announcements: currentAnnouncements(data, found.id) };
   if (found.status === "none") return base;
   const p = found.person;
-  const out = { ...base, name: p.name || "", phone: p.phone || "", roles: Array.isArray(p.roles) ? p.roles : [], freq: p.freq || "" };
+  const out = { ...base, coordinator: found.status === "active" && coordinators(data).some((c) => c.id === found.id), name: p.name || "", phone: p.phone || "", roles: Array.isArray(p.roles) ? p.roles : [], freq: p.freq || "" };
   if (found.status === "pending") return { ...out, avail: Array.isArray(p.times) ? p.times : [], away: [], upcoming: [], open: [], today: today() };
   const from = today(), to = addDays(from, UPCOMING_DAYS);
   const upcoming = [], open = [];
@@ -359,7 +370,7 @@ async function sendOpenings(env, origin, data, mid, role, who) {
   const from = env.SCHEDULE_FROM || env.CONTACT_FROM || "Father's Tool Box <hello@fatherstoolbox.com>";
   for (let i = 0; i < who.length; i += 100) {
     const batch = who.slice(i, i + 100).map((p) => ({
-      from, to: [p.email],
+      from, to: [p.email], ...replyTo(data),
       subject: `Can you serve? ${ROLE_NAMES[role] || role}, ${day}`,
       text: [
         `Dear ${p.name.split(" ")[0] || "friend"},`,
@@ -371,7 +382,7 @@ async function sendOpenings(env, origin, data, mid, role, who) {
         "",
         "If someone has already taken it, the page will say so. Thank you for your service.",
         "",
-        parish ? `${parish} · Extraordinary Ministers and Lectors` : "Extraordinary Ministers and Lectors",
+        ...signOff(data),
       ].join("\n"),
     }));
     const res = await fetch("https://api.resend.com/emails/batch", {
@@ -480,7 +491,7 @@ export async function remindWeekend(env, origin, waitUntil, data, t) {
   const from = env.SCHEDULE_FROM || env.CONTACT_FROM || "Father's Tool Box <hello@fatherstoolbox.com>";
   const parish = clean(data.config && data.config.parish, 120);
   const emails = who.map(({ s, list }) => ({
-    from, to: [emailOf(s)],
+    from, to: [emailOf(s)], ...replyTo(data),
     subject: list.length === 1 ? `You are serving this weekend: ${niceWhen(list[0]).day}` : "You are serving this weekend",
     text: [
       `Dear ${String(s.name || "").split(" ")[0] || "friend"},`,
@@ -493,7 +504,7 @@ export async function remindWeekend(env, origin, waitUntil, data, t) {
       "",
       "Thank you for your service.",
       "",
-      parish ? `${parish} · Extraordinary Ministers and Lectors` : "Extraordinary Ministers and Lectors",
+      ...signOff(data),
     ].join("\n"),
   }));
   const sending = (async () => {
@@ -514,7 +525,7 @@ async function sendReminders(env, origin, data, p, who) {
   const link = `${origin}/schedules/ministers/me/`;
   for (let i = 0; i < who.length; i += 100) {
     const batch = who.slice(i, i + 100).map((w) => ({
-      from, to: [w.email],
+      from, to: [w.email], ...replyTo(data),
       subject: "Please update your availability for the next schedule",
       text: [
         `Dear ${w.name.split(" ")[0] || "friend"},`,
@@ -526,7 +537,7 @@ async function sendReminders(env, origin, data, p, who) {
         "",
         "Thank you for your service.",
         "",
-        parish ? `${parish} · Extraordinary Ministers and Lectors` : "Extraordinary Ministers and Lectors",
+        ...signOff(data),
       ].join("\n"),
     }));
     const res = await fetch("https://api.resend.com/emails/batch", {
@@ -557,8 +568,8 @@ async function adminAnnounce(request, env, body) {
   const parish = clean(data.config && data.config.parish, 120);
   const link = `${new URL(request.url).origin}/schedules/ministers/me/`;
   const emails = who.map((w) => ({
-    from, to: [w.email], subject: clean(a.title, 150) || "An announcement for ministers and lectors",
-    text: [`Dear ${w.name.split(" ")[0] || "friend"},`, "", String(a.text || ""), "", `Your page: ${link}`, "", parish ? `${parish} · Extraordinary Ministers and Lectors` : "Extraordinary Ministers and Lectors"].join("\n"),
+    from, to: [w.email], ...replyTo(data), subject: clean(a.title, 150) || "An announcement for ministers and lectors",
+    text: [`Dear ${w.name.split(" ")[0] || "friend"},`, "", String(a.text || ""), "", `Your page: ${link}`, "", ...signOff(data)].join("\n"),
   }));
   for (let i = 0; i < emails.length; i += 100) {
     const res = await fetch("https://api.resend.com/emails/batch", { method: "POST", headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(emails.slice(i, i + 100)) });
@@ -653,7 +664,7 @@ async function adminSendSchedule(request, env, body) {
   const { data } = await load(db, SLUG);
   const origin = new URL(request.url).origin;
   const parish = clean(data.config && data.config.parish, 120);
-  const sign = parish ? `${parish} · Extraordinary Ministers and Lectors` : "Extraordinary Ministers and Lectors";
+  const sign = signOff(data).join("\n");
   const sender = env.SCHEDULE_FROM || env.CONTACT_FROM || "Father's Tool Box <hello@fatherstoolbox.com>";
   const { byMass, mine } = scheduleIn(data, from, to);
   if (!byMass.length) return json({ error: "There are no Masses in those dates." }, 400);
@@ -664,7 +675,7 @@ async function adminSendSchedule(request, env, body) {
     const s = data.servers[sid], e = emailOf(s);
     if (!s || s.sample || s.active === false || !validEmail(e) || emails.some((x) => x.to[0] === e)) continue;
     emails.push({
-      from: sender, to: [e],
+      from: sender, to: [e], ...replyTo(data),
       subject: `Your serving schedule, ${niceDate(from).replace(/,.*/, "")} to ${niceDate(to).replace(/,.*/, "")}`,
       text: [
         `Dear ${String(s.name || "").split(" ")[0] || "friend"},`,
@@ -703,7 +714,7 @@ async function adminSendSchedule(request, env, body) {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST", headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: sender, to: [secretary],
+        from: sender, to: [secretary], ...replyTo(data),
         subject: `Ministers and Lectors schedule, ${span}`,
         text: [
           "Hello,",

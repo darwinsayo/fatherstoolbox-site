@@ -18,7 +18,39 @@ export const MAX_TOTAL = 900000;        // bytes of JSON for a whole schedule (D
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex" } });
 
+// The parish's named coordinators: people on the roster marked `coordinator: true` by someone with coordinator access.
+// Their own minister login (the ftb_minister session cookie from /api/minister) opens the coordinator page too,
+// alongside the shared ADMIN_PASSWORD. Their names sign announcements and schedule emails.
+export function coordinators(data) {
+  return Object.entries((data && data.servers) || {})
+    .filter(([, s]) => s && s.coordinator === true && s.active !== false && !s.sample)
+    .map(([id, s]) => ({ id, name: String(s.name || "").trim(), email: String(s.login || "").trim().toLowerCase() }));
+}
+
+const hexOf = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+// The coordinator signed in with their own minister login, or null.
+export async function coordinatorFrom(request, env) {
+  const m = (request.headers.get("cookie") || "").match(/(?:^|;\s*)ftb_minister=([0-9a-f]{64})/);
+  if (!m || !env.RSVP_DB) return null;
+  try {
+    const token = hexOf(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(m[1])));
+    const row = await env.RSVP_DB.prepare("SELECT email, expires FROM minister_sessions WHERE token = ?").bind(token).first();
+    if (!row || !(row.expires > Date.now())) return null;
+    const { data } = await load(env.RSVP_DB, MINISTRIES.ministers);
+    return coordinators(data).find((c) => c.email && c.email === String(row.email).toLowerCase()) || null;
+  } catch { return null; }   // no sessions table yet, or the database is unreachable
+}
+
+// "ok" for the shared password or a signed-in coordinator; "bad" otherwise ("not-configured" when neither could ever work).
 export async function authorized(request, env) {
+  const byPassword = await passwordOk(request, env);
+  if (byPassword === "ok") return "ok";
+  if (await coordinatorFrom(request, env)) return "ok";
+  return byPassword;
+}
+
+async function passwordOk(request, env) {
   const given = request.headers.get("x-admin-password") || "";
   const secret = env.ADMIN_PASSWORD || "";
   if (!secret) return "not-configured";
@@ -97,7 +129,11 @@ export async function onRequestGet({ request, env }) {
   const slug = slugFor(request);
   if (!slug) return json({ error: "Unknown schedule." }, 400);
   if (!env.RSVP_DB) return json({ error: "The database is not set up yet." }, 503);
-  try { return json(await load(env.RSVP_DB, slug)); }
+  try {
+    const out = await load(env.RSVP_DB, slug);
+    const me = (await passwordOk(request, env)) === "ok" ? null : await coordinatorFrom(request, env);
+    return json(me ? { ...out, me: { id: me.id, name: me.name } } : out);
+  }
   catch (err) { console.error("schedules load failed", err); return json({ error: "Could not read the schedule." }, 500); }
 }
 
