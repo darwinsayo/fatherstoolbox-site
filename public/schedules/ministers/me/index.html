@@ -89,13 +89,16 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
 .legend li{display:flex;align-items:center;gap:.45rem}
 .k{width:1.9rem;height:1.9rem;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.95rem;border:2px solid transparent}
 .detail{min-height:1.5em;margin:0;font-size:1.1rem}
-.daypop{width:min(440px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;border:1px solid var(--stone-deep);border-top:3px solid var(--gold);border-radius:4px;background:var(--vellum);color:var(--ink);padding:0;box-shadow:0 12px 32px rgba(0,0,0,.28)}
-.dayin{padding:1rem 1.1rem 1.1rem}
-.daypop::backdrop{background:rgba(35,31,28,.5)}
-.dayhd{display:flex;justify-content:space-between;align-items:center;gap:.6rem;margin-bottom:.3rem}
-.dayhd h3{font-weight:600;font-size:1.35rem;margin:0}
-.dayx{min-height:44px;min-width:44px;padding:0;font-size:1.6rem;line-height:1;border:0;background:none;color:var(--ink-soft)}
-.daypop .row button{flex:1 1 auto}
+.daypop{width:min(320px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;border:1px solid var(--stone-deep);border-top:3px solid var(--gold);border-radius:4px;background:var(--vellum);color:var(--ink);padding:0;box-shadow:0 10px 26px rgba(0,0,0,.25)}
+.dayin{padding:.6rem .8rem .75rem}
+.daypop::backdrop{background:rgba(35,31,28,.4)}
+.dayhd{display:flex;justify-content:space-between;align-items:center;gap:.4rem;margin-bottom:.15rem}
+.dayhd h3{font-weight:600;font-size:1.1rem;margin:0}
+.dayx{min-height:36px;min-width:36px;padding:0;font-size:1.35rem;line-height:1;border:0;background:none;color:var(--ink-soft)}
+.daypop .detail{font-size:1rem;line-height:1.4}
+.daypop .detail .row{margin-top:.45rem;gap:.4rem}
+.daypop .detail button:not(.dayx){font-size:.98rem;min-height:40px;padding:.3rem .8rem}
+.daypop .cxq{margin-top:.5rem;padding:.5rem .6rem}
 .detail b{font-weight:600}
 .facts{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:.2rem 1rem;margin:.4rem 0 0}
 .facts dt{color:var(--ink-soft)}
