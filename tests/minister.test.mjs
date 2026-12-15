@@ -20,17 +20,17 @@ ok((await me()).status === 401, 'no cookie, no page');
 let r = await signup({ request: new Request('https://x/api/schedules-signup', { method: 'POST', headers: H(), body: JSON.stringify({ name: 'Ann Lee', phone: '555-0100', email: 'ann@example.com', password: 'longenough', roles: ['Host', 'Lector'], times: ['6-16:00'] }) }), env });
 let c = cookieOf(r);
 let j = await (await me(c)).json();
-ok(j.status === 'pending' && j.name === 'Ann Lee' && j.avail.join() === '6-16:00', 'pending page after sign-up: ' + JSON.stringify(j));
+ok(j.status === 'active' && j.name === 'Ann Lee' && j.avail.join() === '6-16:00', 'her own page right after sign-up: ' + JSON.stringify(j));
 
 // the coordinator adds her (as the schedule page does), with a Mass she serves and one with an open place
-const uid = Object.keys((await data()).signups)[0];
+const autoId = Object.keys((await data()).servers)[0];   // the sign-up put her on the roster; re-key her as s-ann for the checks below
 const d1 = soon(3), d2 = soon(5);
 await admin({ ops: [
   { kind: 'servers', id: 's-ann', body: { name: 'Ann Lee', login: 'ann@example.com', phone: '555-0100', roles: ['Host', 'Lector'], avail: ['6-16:00'], away: [], active: true } },
   { kind: 'servers', id: 's-bob', body: { name: 'Bob Secret', roles: ['Host'] } },
   { kind: 'masses', id: 'm1', body: { date: d1, time: '16:00', title: 'Vigil Mass', slots: [{ role: 'Host', sid: 's-ann' }, { role: 'Host', sid: 's-bob' }, { role: 'Lector', sid: '' }] } },
   { kind: 'masses', id: 'm2', body: { date: d2, time: '19:30', title: 'Evening Mass', slots: [{ role: 'Host', sid: 's-bob' }, { role: 'Host', sid: '' }, { role: 'Cup', sid: '' }] } },
-  { kind: 'signups', id: uid, body: null },
+  { kind: 'servers', id: autoId, body: null },
 ] });
 j = await (await me(c)).json();
 ok(j.status === 'active' && j.upcoming.length === 1 && j.upcoming[0].date === d1 && j.upcoming[0].role === 'Host', 'her Masses: ' + JSON.stringify(j.upcoming));
@@ -42,6 +42,11 @@ await admin({ ops: [{ kind: 'masses', id: 'm3', body: { date: sun, time: '09:00'
 j = await (await me(c)).json();
 ok(!j.open.some((m) => m.date === sun && m.time === '09:00'), 'Sunday 9 not offered when she only ticked Saturday 4');
 await admin({ ops: [{ kind: 'masses', id: 'm3', body: null }] });
+// a holy day is open to her even though she did not tick "holy"
+await admin({ ops: [{ kind: 'masses', id: 'm4', body: { date: soon(6), time: '19:00', type: 'solemn', title: 'Holy day', slots: [{ role: 'Host', sid: '' }] } }] });
+j = await (await me(c)).json();
+ok(j.open.some((m) => m.id === 'm4' && m.role === 'Host'), 'holy-day place offered to everyone in the role: ' + JSON.stringify(j.open));
+await admin({ ops: [{ kind: 'masses', id: 'm4', body: null }] });
 
 // she updates her own record only
 r = await act({ action: 'update', freq: 'weekly', phone: '555-0199', avail: ['6-16:00', '0-09:00', 'bogus'], away: [{ from: d2, to: '' }, { from: 'x' }] }, c);
@@ -66,7 +71,7 @@ D = await data();
 ok(r.status === 200 && j.upcoming.length === 0, 'place gone from her page');
 ok(D.masses.m1.slots[0].sid === '' && D.masses.m1.slots[1].sid === 's-bob', 'her place opened, others kept');
 ok(D.servers['s-ann'].away.some((a) => a.from === d1), 'day marked away so auto-fill skips her');
-const n = Object.values(D.notices);
+const n = Object.values(D.notices).filter((x) => x.kind === 'cancel');
 ok(n.length === 1 && n[0].name === 'Ann Lee' && !('reason' in n[0]) && typeof n[0].short === 'boolean' && n[0].role === 'Host', 'coordinator notice: ' + JSON.stringify(n));
 await admin({ ops: [{ kind: 'masses', id: 'm1', body: { ...D.masses.m1, slots: [{ role: 'Host', sid: 's-ann' }, ...D.masses.m1.slots.slice(1)] } }] });
 
@@ -103,7 +108,7 @@ await admin({ ops: [{ kind: 'masses', id: 'm1', body: { ...D.masses.m1, slots: [
   ok(Object.values(D.notices).some((x) => x.kind === 'take' && x.name === 'Cy Free'), 'coordinator told who took it');
 }
 
-// holy days: someone who ticked only weekend times is not offered a holy-day Mass
+// holy days: auto-fill still only places people who ticked holy days (My page offers open holy-day places to all)
 {
   const { availableFor } = await import('../functions/api/minister.js');
   const reg = new Set(['6-16:00']);

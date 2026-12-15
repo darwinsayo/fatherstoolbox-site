@@ -54,6 +54,7 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
 .chip button{min-height:36px;min-width:36px;padding:0;border:0;background:none;font-size:1.3rem;line-height:1;color:var(--ink-soft)}
 .wait{border-top-color:var(--rubric)}
 .out{font-size:1.1rem}
+.hbtns{display:flex;gap:.4rem 1rem;flex-wrap:wrap}
 [hidden]{display:none!important}
 .news{border-top-color:var(--wine)}
 .news article+article{border-top:1px solid var(--stone-deep);margin-top:.8rem;padding-top:.8rem}
@@ -82,12 +83,19 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
 .detail p{margin:.2rem 0}
 .cxq{margin-top:.8rem;padding:.8rem 1rem;border:1px solid var(--stone-deep);border-left:3px solid var(--rubric);background:#fff;border-radius:3px}
 .detail .row{margin-top:.5rem}
-.away{background:repeating-linear-gradient(135deg,#ddd5c8 0 3px,#eee8de 3px 6px)!important;color:var(--ink-soft)!important;text-decoration:line-through}
+.away{background:repeating-linear-gradient(135deg,#cfc4b2 0 3px,#ebe4d8 3px 6px)!important;border-color:#a89a84!important;color:var(--ink)!important;text-decoration:line-through;text-decoration-color:var(--rubric);text-decoration-thickness:2px}
 .grid .sel{outline:2px solid var(--lapis);outline-offset:1px}
 .legend{list-style:none;padding:0;margin:.6rem 0 0;display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;font-size:1.05rem}
 .legend li{display:flex;align-items:center;gap:.45rem}
 .k{width:1.9rem;height:1.9rem;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.95rem;border:2px solid transparent}
-.detail{min-height:1.5em;margin:.6rem 0 0;font-size:1.1rem}
+.detail{min-height:1.5em;margin:0;font-size:1.1rem}
+.daypop{width:min(440px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;border:1px solid var(--stone-deep);border-top:3px solid var(--gold);border-radius:4px;background:var(--vellum);color:var(--ink);padding:0;box-shadow:0 12px 32px rgba(0,0,0,.28)}
+.dayin{padding:1rem 1.1rem 1.1rem}
+.daypop::backdrop{background:rgba(35,31,28,.5)}
+.dayhd{display:flex;justify-content:space-between;align-items:center;gap:.6rem;margin-bottom:.3rem}
+.dayhd h3{font-weight:600;font-size:1.35rem;margin:0}
+.dayx{min-height:44px;min-width:44px;padding:0;font-size:1.6rem;line-height:1;border:0;background:none;color:var(--ink-soft)}
+.daypop .row button{flex:1 1 auto}
 .detail b{font-weight:600}
 .facts{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:.2rem 1rem;margin:.4rem 0 0}
 .facts dt{color:var(--ink-soft)}
@@ -102,7 +110,7 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
       <p class="eyebrow" id="parish">Extraordinary Ministers and Lectors</p>
       <h1 id="hello">My page</h1>
     </div>
-    <button type="button" class="link out" id="logout" hidden>Log out</button>
+    <div class="hbtns"><button type="button" class="link out" id="tour" hidden>Show me around</button><button type="button" class="link out" id="logout" hidden>Log out</button></div>
   </header>
 
   <form id="login" class="card" novalidate hidden>
@@ -134,7 +142,10 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
         <li><span class="k open">8</span> Needs someone, I could serve</li>
         <li><span class="k away">8</span> I can't serve</li>
       </ul>
-      <div class="detail" id="detail" role="status"></div>
+      <dialog class="daypop" id="daypop" aria-labelledby="dayhead"><div class="dayin">
+        <div class="dayhd"><h3 id="dayhead"></h3><button type="button" class="dayx" id="dayclose" aria-label="Close">×</button></div>
+        <div class="detail" id="detail" role="status"></div>
+      </div></dialog>
       <h2 style="margin-top:1.2rem">My next Masses</h2>
       <div id="masses"></div>
       <div class="row" id="calrow" hidden><button type="button" id="cal">Add my Masses to my phone's calendar</button></div>
@@ -151,9 +162,11 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
       <input id="phone" type="tel" autocomplete="tel" maxlength="40">
       <p class="hint" style="margin-top:.4rem">To change your name, email or role, speak to the coordinator.</p>
 
+      <div id="t-times">
       <h2 style="margin-top:1.4rem">Mass times I am available for</h2>
       <p class="hint">The coordinator only schedules you at the times you tick.</p>
       <div id="times"></div>
+      </div>
 
       <h2 style="margin-top:1.4rem">How often I would like to serve</h2>
       <div id="freq">
@@ -165,7 +178,7 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
 
       <div id="awaybox">
         <h2 style="margin-top:1.4rem">Dates I am away</h2>
-        <p class="hint">You won't be scheduled on these days.</p>
+        <p class="hint">You won't be scheduled on these days. They save as soon as you add them and show struck through on your calendar.</p>
         <div class="chips" id="away"></div>
         <div class="two">
           <div><label class="q" for="afrom">From</label><input id="afrom" type="date"></div>
@@ -191,6 +204,7 @@ button.link{border:0;background:none;padding:0 .3rem;min-height:0;color:var(--wi
     </form>
   </div>
 </div>
+<script src="/schedules/ministers/tour.js"></script>
 <script>
 {
 const $ = (id) => document.getElementById(id);
@@ -211,12 +225,12 @@ async function call(method, body) {
 }
 
 function showLogin(msg) {
-  $("me").hidden = true; $("logout").hidden = true; $("login").hidden = false;
+  $("me").hidden = true; $("logout").hidden = true; $("tour").hidden = true; $("login").hidden = false;
   $("hello").textContent = "My page"; $("lerr").textContent = msg || "";
 }
 
 function render() {
-  $("login").hidden = true; $("me").hidden = false; $("logout").hidden = false;
+  $("login").hidden = true; $("me").hidden = false; $("logout").hidden = false; $("tour").hidden = me.status === "none";
   if (me.parish) $("parish").textContent = me.parish + " · Extraordinary Ministers and Lectors";
   if (me.status === "none") {
     $("hello").textContent = "My page";
@@ -282,6 +296,10 @@ function drawCalendar() {
   }
   $("months").innerHTML = html;
 }
+const fmtLong = (s) => { const d = parse(s); return `${DOW[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}`; };
+$("dayclose").addEventListener("click", () => $("daypop").close());
+$("daypop").addEventListener("click", (e) => { if (e.target === $("daypop")) $("daypop").close(); });   // tap outside closes
+$("daypop").addEventListener("close", () => { selected = ""; drawCalendar(); });
 function showDay(d) {
   selected = d;
   const t0 = parse((me.today || ymd(new Date())).slice(0, 8) + "01"), dd = parse(d), k = (dd.getFullYear() - t0.getFullYear()) * 12 + dd.getMonth() - t0.getMonth();
@@ -294,7 +312,9 @@ function showDay(d) {
   if (!parts.length) parts.push("Nothing for you this day.");
   const cancels = x.serve.map((m, i) => `<button type="button" class="cx" data-i="${i}">Cancel my ${esc(fmtTime(m.time))} (${esc(ROLE[m.role] || m.role)})</button>`).join("");
   const takes = x.serve.length ? "" : x.open.map((m, i) => `<button type="button" class="primary tk" data-i="${i}">Take the ${esc(fmtTime(m.time))} (${esc(ROLE[m.role] || m.role)})</button>`).join("");
-  $("detail").innerHTML = `<p><b>${esc(fmtDate(d))}.</b> ${parts.join(" ")}</p><div class="row">${takes}${x.serve.length ? cancels : `<button type="button" id="toggle" class="${x.away || takes ? "" : "primary"}">${x.away ? "I can serve this day after all" : "I can’t serve this day"}</button>`}</div><div id="cxbox"></div>`;
+  $("dayhead").textContent = fmtLong(d);
+  if (!$("daypop").open) $("daypop").showModal();
+  $("detail").innerHTML = `<p>${parts.join(" ")}</p><div class="row">${takes}${x.serve.length ? cancels : `<button type="button" id="toggle" class="${x.away || takes ? "" : "primary"}">${x.away ? "I can serve this day after all" : "I can’t serve this day"}</button>`}</div><div id="cxbox"></div>`;
   if ($("toggle")) $("toggle").onclick = () => toggleAway(d);
   $("detail").querySelectorAll(".cx").forEach((b) => b.onclick = () => askCancel(x.serve[+b.dataset.i], d));
   $("detail").querySelectorAll(".tk").forEach((b) => b.onclick = () => takePlace(x.open[+b.dataset.i], d, b));
@@ -358,7 +378,7 @@ $("news").addEventListener("click", async (e) => {
   try { me = await call("POST", { action: "read", id: b.dataset.read }); render(); }
   catch (x) { b.disabled = false; b.textContent = x.message + " Try again"; }
 });
-$("masses").addEventListener("click", (e) => { const b = e.target.closest("button[data-cx]"); if (!b) return; showDay(b.dataset.cx); $("detail").scrollIntoView({ behavior: "smooth", block: "center" }); });
+$("masses").addEventListener("click", (e) => { const b = e.target.closest("button[data-cx]"); if (!b) return; showDay(b.dataset.cx); });
 $("months").addEventListener("click", (e) => { const b = e.target.closest("button[data-d]"); if (b) showDay(b.dataset.d); });
 
 function drawAway() {
@@ -375,10 +395,22 @@ function openWanted() {
   if (!date) return;
   showDay(date);
   if (!m) $("detail").insertAdjacentHTML("afterbegin", '<p class="err">Thank you! Someone has already taken that place.</p>');
-  $("masses-card").scrollIntoView({ behavior: "smooth" });
 }
+// First-visit walkthrough. Steps for cards that are hidden (no announcements, still waiting) are skipped.
+const TOUR = [
+  { title: "Welcome to your page", text: "This is where you see when you serve and tell the coordinator when you can't. Here is a quick look around. It only takes a moment." },
+  { el: "#news", title: "Announcements", text: "Notes from the coordinator show here. Tap “I’ve read this” so they know you saw it." },
+  { el: "#months", title: "Your calendar", text: "Tap any day to see its Mass. If you can't serve that day, tap it and mark it. It saves straight away." },
+  { el: ".legend", title: "What the colors mean", text: "Filled red: you are serving. Glowing gold: a Mass that still needs someone, which you can tap to take. Striped: days you can't serve." },
+  { el: "#masses", title: "Your next Masses", text: "Your coming Masses are listed here. If something comes up, tap “Can’t make it?” and the others who are free get an email asking someone to take your place." },
+  { el: "#t-times", title: "Your Mass times", text: "Change which Masses you can usually serve, and how often, then tap Save changes at the bottom." },
+  { el: "#tour", title: "See this again any time", text: "Tap “Show me around” at the top whenever you want this tour again." },
+];
+let toured = false;
+function firstTour() { if (toured || !me || me.status === "none" || new URLSearchParams(location.search).has("take")) return; toured = true; ftbTour.start("me", TOUR); }
+$("tour").addEventListener("click", () => ftbTour.start("me", TOUR, { force: true }));
 async function load() {
-  try { me = await call("GET"); render(); openWanted(); }
+  try { me = await call("GET"); render(); firstTour(); openWanted(); }
   catch (e) { showLogin(e.status === 401 ? "" : e.message); }
 }
 
@@ -394,13 +426,24 @@ $("login").addEventListener("submit", async (e) => {
 
 $("logout").addEventListener("click", async () => { try { await call("POST", { action: "logout" }); } catch (e) {} me = null; showLogin("You are logged out."); });
 
-$("away").addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (!b) return; away.splice(+b.dataset.i, 1); drawAway(); drawCalendar(); $("pok").textContent = ""; $("perr").textContent = "Press Save changes to keep this."; });
+// Away dates save straight away, like tapping a day on the calendar.
+async function saveAway(before, okMsg) {
+  drawAway(); drawCalendar(); $("pok").textContent = ""; $("perr").textContent = "";
+  try { me = await call("POST", { action: "update", away }); away = (me.away || []).map((a) => ({ ...a })); drawAway(); drawCalendar(); $("pok").textContent = okMsg; }
+  catch (x) { away = before; drawAway(); drawCalendar(); $("perr").textContent = x.status === 401 ? "Please log in again." : x.message; }
+}
+$("away").addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (!b) return; const before = away.map((a) => ({ ...a })); away.splice(+b.dataset.i, 1); saveAway(before, "Removed."); });
 $("aadd").addEventListener("click", () => {
   const f = $("afrom").value, t = $("ato").value;
   if (!f) { $("perr").textContent = "Choose the first day you are away."; return; }
   if (t && t < f) { $("perr").textContent = "The last day comes before the first."; return; }
+  const before = away.map((a) => ({ ...a }));
   away.push({ from: f, to: t && t !== f ? t : "" }); away.sort((a, b) => (a.from < b.from ? -1 : 1));
-  $("afrom").value = $("ato").value = ""; drawAway(); drawCalendar(); $("pok").textContent = ""; $("perr").textContent = "Press Save changes to keep these dates.";
+  $("afrom").value = $("ato").value = "";
+  // Show the month the dates start in, so they can see them marked on the calendar.
+  const t0 = me.today || ymd(new Date()), mdiff = (+f.slice(0, 4) - +t0.slice(0, 4)) * 12 + (+f.slice(5, 7) - +t0.slice(5, 7));
+  if (mdiff >= 0 && (mdiff < offset || mdiff >= offset + 4)) offset = Math.min(MAX_OFFSET, Math.floor(mdiff / 4) * 4);
+  saveAway(before, "Saved. These days are marked on your calendar.");
 });
 
 $("prefs").addEventListener("submit", async (e) => {

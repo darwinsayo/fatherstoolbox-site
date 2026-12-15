@@ -48,9 +48,6 @@ button.primary{font:inherit;font-weight:600;padding:.7rem 1.5rem;min-height:48px
 button.primary:hover{background:var(--wine-deep)}
 button.primary[disabled]{opacity:.6;cursor:default}
 .err{color:var(--rubric);font-style:italic;margin:.8rem 0 0;min-height:1.4em}
-#thanks{display:none;text-align:center}
-#thanks.show{display:block}
-#thanks h2{font-size:2rem}
 .btnlink{display:inline-block;font-weight:600;padding:.6rem 1.3rem;border-radius:3px;background:var(--wine);color:var(--vellum);text-decoration:none}
 .btnlink:hover{background:var(--wine-deep)}
 .err a{color:var(--wine);font-weight:600}
@@ -64,11 +61,12 @@ button.primary[disabled]{opacity:.6;cursor:default}
   <header>
     <p class="eyebrow" id="parish">Extraordinary Ministers and Lectors</p>
     <h1>Sign up to serve</h1>
-    <p class="lede">Tell us how to reach you, whether you serve as an Extraordinary Minister of Holy Communion, a lector or both, and which Masses you can usually serve. The coordinator will be in touch.</p>
+    <p class="lede">Tell us how to reach you, whether you serve as an Extraordinary Minister of Holy Communion, a lector or both, and which Masses you can usually serve. When you send it, you go straight to your own page.</p>
     <p class="hint" style="margin-top:.6rem">Already signed up? <a href="/schedules/ministers/me/" style="color:var(--wine);font-weight:600">Log in to your page</a></p>
   </header>
 
   <form id="form" class="card" novalidate>
+    <div id="t-contact">
     <label class="q" for="name" style="margin-top:0">Your name</label>
     <input id="name" type="text" autocomplete="name" maxlength="100" required>
     <div class="two">
@@ -81,19 +79,25 @@ button.primary[disabled]{opacity:.6;cursor:default}
       <div><label class="q" for="pw2">Type it again</label><input id="pw2" type="password" autocomplete="new-password" maxlength="200"></div>
     </div>
     <p class="hint" style="margin-top:.4rem">At least 8 characters. With it you can see your Masses, change your times and mark dates you are away.</p>
+    </div>
 
+    <div id="t-roles">
     <h2 style="margin-top:1.4rem">I serve as</h2>
     <div class="opts">
       <label class="tick"><input type="checkbox" name="role" value="Host"> Extraordinary Minister (EMHC)</label>
       <label class="tick"><input type="checkbox" name="role" value="Lector"> Lector</label>
     </div>
     <p class="hint">Tick both if you do both.</p>
+    </div>
 
+    <div id="t-times">
     <h2 style="margin-top:1.4rem">Mass times I am available for</h2>
     <p class="hint">Tick every Mass you could usually serve.</p>
     <div id="times" class="opts times"><p class="none">Loading the Mass times…</p></div>
+    </div>
 
 
+    <div id="t-freq">
     <h2 style="margin-top:1.4rem">How often would you like to serve?</h2>
     <div class="opts times">
       <label class="tick"><input type="radio" name="freq" value="often"> As often as needed</label>
@@ -101,17 +105,12 @@ button.primary[disabled]{opacity:.6;cursor:default}
       <label class="tick"><input type="radio" name="freq" value="twice"> About twice a month</label>
       <label class="tick"><input type="radio" name="freq" value="monthly"> About once a month</label>
     </div>
+    </div>
     <div class="hp" aria-hidden="true"><label>Website <input id="website" type="text" tabindex="-1" autocomplete="off"></label></div>
     <button class="primary" id="send" type="submit">Send my sign-up</button>
     <p class="err" id="err" role="alert"></p>
   </form>
 
-  <div id="thanks" class="card" role="status">
-    <h2>Thank you</h2>
-    <p id="tmsg">Your sign-up has been sent to the coordinator, who will be in touch.</p>
-    <p><a class="btnlink" href="/schedules/ministers/me/">Go to your page</a></p>
-    <p class="foot">&ldquo;Each of you should use whatever gift you have received to serve others.&rdquo; (1 Peter 4:10)</p>
-  </div>
 </div>
 <script>
 {
@@ -152,9 +151,7 @@ $("form").addEventListener("submit", async (e) => {
     const j = await r.json().catch(() => ({}));
     if (r.status === 409 && j.login) { err.innerHTML = `${esc(j.error)} <a href="/schedules/ministers/me/">Log in</a>`; btn.disabled = false; btn.textContent = "Send my sign-up"; return; }
     if (!r.ok) throw new Error(j.error || "Could not send your sign-up. Please try again.");
-    $("form").style.display = "none";
-    $("thanks").classList.add("show");
-    scrollTo(0, 0);
+    location.href = "/schedules/ministers/me/";
   } catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = "Send my sign-up"; }
 });
 list();

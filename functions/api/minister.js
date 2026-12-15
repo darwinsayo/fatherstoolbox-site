@@ -155,8 +155,9 @@ function page(data, email) {
   const upcoming = [], open = [];
   const roles = new Set(out.roles);
   // Regular Masses at times the person did not tick are not offered as open to them.
+  // Holy days and major feasts (kind "solemn") are open to everyone in the role, whatever they ticked.
   const avail = Array.isArray(p.avail) ? p.avail : [], regular = new Set(base.times.map((t) => t.key));
-  const canMake = (m) => availableFor(avail, m, regular);
+  const canMake = (m) => m.type === "solemn" || availableFor(avail, m, regular);
   for (const [mid, m] of Object.entries(data.masses || {})) {
     if (!m || !isDate(m.date) || m.date < from || m.date > to) continue;
     const slots = (Array.isArray(m.slots) ? m.slots : []).filter(Boolean);
@@ -323,7 +324,7 @@ export function eligibleFor(data, mid, role, exceptSid) {
   for (const [sid, s] of Object.entries(data.servers || {})) {
     if (!s || sid === exceptSid || s.active === false || busy.has(sid)) continue;
     if (!(Array.isArray(s.roles) && s.roles.includes(role)) || awayOn(s, m.date)) continue;
-    if (!availableFor(s.avail, m, regular)) continue;
+    if (m.type !== "solemn" && !availableFor(s.avail, m, regular)) continue;   // holy days go to everyone in the role
     const email = emailOf(s);
     if (validEmail(email)) out.push({ sid, name: s.name || "", email });
   }
