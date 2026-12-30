@@ -24,6 +24,9 @@
   // Holly on the logo from the Monday after Christ the King through the Baptism of the Lord.
   var hy=today.getFullYear();
   if(today>=add(advent1(hy),-6)||today<=baptism(hy)) document.documentElement.dataset.christmas="";
+  // Winter touches (snow, frost) from the winter solstice through the day before the spring equinox. Add ?winter=1 to preview.
+  var wy=today.getFullYear();
+  if(today>=new Date(wy,11,21)||today<new Date(wy,2,20)||/[?&]winter=1\b/.test(location.search)) document.documentElement.dataset.winter="";
   document.querySelectorAll("[data-season-name]").forEach(function(el){el.textContent=s[0]});
   // Draw this liturgical year to scale (First Sunday of Advent to the next), with a marker for today.
   var bar=document.querySelector(".yearbar");
