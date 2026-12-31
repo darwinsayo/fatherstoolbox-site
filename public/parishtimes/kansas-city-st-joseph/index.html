@@ -291,6 +291,40 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   #cmap .timebar select, #cmap .timebar input, #cmap .timebar button { order: 2; }
 }
 
+/* ---------- Phone pass, December 2026: fingers move and zoom the map; the page scrolls everywhere else ---------- */
+/* The map takes every touch itself. Before this, the browser treated a finger on the map as a page scroll and the pinch never arrived. */
+#cmap svg#map { touch-action: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#cmap .mapwrap { touch-action: pan-x pan-y; }
+#cmap button, #cmap summary, #cmap a { touch-action: manipulation; }
+#cmap .cm-jump, #cmap .popup .more { display: none; }
+#cmap .popup.conf .chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#cmap svg#map .mk.sel text { display: none !important; } /* the popup already names the parish */
+@media (max-width: 900px) {
+  /* A shorter map leaves page above and below it to scroll with. */
+  #cmap .mapwrap { height: 60vh; height: 60svh; min-height: 340px; }
+  #cmap .cm-jump { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 14px; border: 1px solid var(--rule); border-radius: 4px; background: var(--card); font-size: 16px; }
+  #cmap .popup .more { display: block; width: 100%; margin-top: 10px; min-height: 44px; font-size: 15px; background: #fff; }
+  /* Things to tap are at least 44px, and form controls are 16px so the phone does not zoom the page when one is tapped. */
+  #cmap .controls { padding-right: 52px; gap: 8px; min-height: 96px; }
+  #cmap .controls > button { min-height: 40px; padding: 6px 12px; font-size: 14.5px; }
+  @media (max-width: 560px) { #cmap .controls { gap: 6px; } #cmap .controls > button { padding: 6px 8px; font-size: 13.5px; } }
+  #cmap .controls .btns .sq { width: 44px; min-height: 44px; font-size: 22px; }
+  #cmap .legend summary { min-height: 40px; font-size: 14.5px; }
+  #cmap .legend { font-size: 14.5px; }
+  #cmap .popup .x { width: 44px; min-height: 44px; top: 2px; right: 2px; font-size: 24px; }
+  #cmap .popup h3 { margin-right: 40px; }
+  #cmap .card .links a { min-height: 44px; padding: 8px 14px; font-size: 16px; }
+  #cmap .card .close { width: 44px; min-height: 44px; font-size: 26px; }
+  #cmap .timebar { font-size: 15px; }
+  #cmap .timebar label { font-size: 15px; }
+  #cmap .timebar select, #cmap .timebar input[type="time"], #cmap .timebar button { min-height: 44px; font-size: 16px; }
+  #cmap .cm-fix a { display: inline-block; padding: 9px 0 3px; }
+  #cmap .note a, #cmap .row .when em a { padding: 6px 0 1px; display: inline-block; }
+  #cmap table.sched .tag { font-size: 14.5px; }
+  #cmap .row .nm small { font-size: 14.5px; }
+  #cmap footer { font-size: 15.5px; }
+}
+
 </style>
 <div id="cmap">
 
@@ -315,7 +349,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <div class="mapwrap" id="mapwrap">
         <svg id="map" role="group" aria-label="Map of the Diocese of Kansas City-St. Joseph with every parish marked"></svg>
         <div class="attr" id="attr">Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div>
-        <div class="popup" id="popup" hidden role="dialog" aria-label="Today's Mass times"></div>
+        <div class="popup" id="popup" hidden role="dialog" aria-label="Today's times at this parish"></div>
         <div class="controls">
           <div class="btns">
             <button class="sq" id="zin" aria-label="Zoom in">+</button>
@@ -334,6 +368,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           <div><span class="starkey">&#9733;</span>County seat</div>
         </details>
       </div>
+      <a class="cm-jump" id="jump" href="#panel">See the list of parishes</a>
       <div class="timebar">
         <span id="tlabel">Live, Central time</span>
         <label for="dy" style="margin-left:auto">Try another time</label>
@@ -550,6 +585,8 @@ const DATA = {"geo":{"view":{"x":40,"y":40,"w":900,"h":1282.9},"counties":[{"nam
     return g;
   });
 
+  const PHONE = window.matchMedia('(max-width: 900px)');
+  const HIT = window.matchMedia('(pointer: coarse)').matches ? 18 : 13;
   function pxScale() {
     const r = svg.getBoundingClientRect();
     const a = r.width / Math.max(r.height, 1);
@@ -580,7 +617,7 @@ const DATA = {"geo":{"view":{"x":40,"y":40,"w":900,"h":1282.9},"counties":[{"nam
         el.setAttribute('stroke-width', (n === 'halo' ? 2 : 1.5) * k);
       });
       const hit = g.querySelector('.hit');
-      hit.setAttribute('cx', p.x); hit.setAttribute('cy', p.y); hit.setAttribute('r', 13 * k);
+      hit.setAttribute('cx', p.x); hit.setAttribute('cy', p.y); hit.setAttribute('r', HIT * k);
       const t = g.querySelector('text');
       const show = zoomed || g.classList.contains('sel');
       t.style.display = show ? '' : 'none';
@@ -591,7 +628,8 @@ const DATA = {"geo":{"view":{"x":40,"y":40,"w":900,"h":1282.9},"counties":[{"nam
   }
   function updatePopup() {
     const pop = $('popup');
-    if (!M() || selected === null) { pop.hidden = true; return; }
+    if (selected === null) { pop.hidden = true; return; }
+    pop.classList.toggle('conf', !M());
     const p = P[selected];
     const cur = current();
     const todays = sessionsOn(p, cur.c0).sort((a, b) => a[1] - b[1]);
@@ -599,11 +637,12 @@ const DATA = {"geo":{"view":{"x":40,"y":40,"w":900,"h":1282.9},"counties":[{"nam
     const chips = todays.map((s, i) => {
       const cls = s[2] <= cur.min ? 'past' : s[1] <= cur.min ? 'now' : i === nextIdx ? 'next' : '';
       const tg = [s[3] ? TAGS[s[3]] : '', s[4] || ''].filter(Boolean).join(' \u00b7 ');
-      return '<span class="chip ' + cls + '">' + t12(s[1]) + (tg ? '<small>' + esc(tg) + '</small>' : '') + '</span>';
+      return '<span class="chip ' + cls + '">' + (M() ? t12(s[1]) : range(s[1], s[2])) + (tg ? '<small>' + esc(tg) + '</small>' : '') + '</span>';
     }).join('');
     pop.innerHTML = '<button class="x" id="pclose" aria-label="Close">&times;</button><h3>' + esc(p.name) + '</h3><p class="pt">' + esc(p.town) + '</p>' +
       '<p class="day">' + (override ? DAYS_LONG[cur.c0.dow] + ' (preview)' : 'Today, ' + DAYS_LONG[cur.c0.dow]) + '</p>' +
-      (todays.length ? '<div class="chips">' + chips + '</div>' : '<p class="none">' + (p.mass.length ? 'No Mass today.' : 'Times not verified. ' + callTxt(p)) + '</p>');
+      (todays.length ? '<div class="chips">' + chips + '</div>' : '<p class="none">' + (list(p).length ? (M() ? 'No Mass today.' : 'No confessions today.') : 'Times not verified. ' + callTxt(p)) + '</p>') +
+      '<button class="more" id="pmore">Full schedule and directions</button>';
     pop.hidden = false;
     const r = svg.getBoundingClientRect();
     const a = r.width / Math.max(r.height, 1);
@@ -618,7 +657,10 @@ const DATA = {"geo":{"view":{"x":40,"y":40,"w":900,"h":1282.9},"counties":[{"nam
     pop.style.left = left + 'px';
     pop.style.top = top + 'px';
   }
-  $('popup').addEventListener('click', (e) => { if (e.target.closest('#pclose')) { selected = null; render(); } });
+  $('popup').addEventListener('click', (e) => {
+    if (e.target.closest('#pclose')) { selected = null; render(); }
+    else if (e.target.closest('#pmore')) { const d = panel.querySelector('.row[aria-expanded="true"]'); if (d) d.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+  });
   function clampView() {
     vb.w = Math.min(Math.max(vb.w, BASE.w / 40), BASE.w * 1.15);
     vb.cx = Math.min(Math.max(vb.cx, BASE.x), BASE.x + BASE.w);
@@ -668,7 +710,7 @@ const DATA = {"geo":{"view":{"x":40,"y":40,"w":900,"h":1282.9},"counties":[{"nam
   function syncTilesBtn() { tbtn.textContent = tilesOn ? 'Streets: on' : 'Streets: off'; tbtn.setAttribute('aria-pressed', String(tilesOn)); }
   tbtn.onclick = () => { tilesOn = !tilesOn; try { localStorage.setItem('pt-streets', tilesOn ? 'on' : 'off'); } catch (_) {} syncTilesBtn(); updateTiles(); };
   syncTilesBtn();
-  if (window.matchMedia('(max-width: 900px)').matches) $('legend').open = false;
+  if (PHONE.matches) $('legend').open = false;
   $('vall').onclick = viewAll;
   $('vmetro').onclick = viewMetro;
 
@@ -686,9 +728,8 @@ const DATA = {"geo":{"view":{"x":40,"y":40,"w":900,"h":1282.9},"counties":[{"nam
     if (!prev) return;
     const cur = { x: e.clientX, y: e.clientY };
     if (ptrs.size === 1) {
-      if (e.pointerType === 'touch') return; // one finger scrolls the page
       const dx = cur.x - prev.x, dy = cur.y - prev.y;
-      if (!moved && Math.hypot(dx, dy) < 3) return;
+      if (!moved && Math.hypot(dx, dy) < (e.pointerType === 'touch' ? 7 : 3)) return; // a tap may wobble
       if (!moved) { moved = true; svg.classList.add('drag'); try { svg.setPointerCapture(e.pointerId); } catch (_) {} }
       const k = pxScale();
       ptrs.set(e.pointerId, cur);
@@ -707,7 +748,25 @@ const DATA = {"geo":{"view":{"x":40,"y":40,"w":900,"h":1282.9},"counties":[{"nam
     }
   });
   const endPtr = (e) => { ptrs.delete(e.pointerId); pinchD = 0; svg.classList.remove('drag'); };
+  // two quick taps on open map zoom in, as in any phone map
+  let lastTap = null;
+  svg.addEventListener('pointerup', (e) => {
+    if (e.pointerType !== 'touch' || moved || ptrs.size !== 1) { lastTap = null; return; }
+    if (e.target.closest && e.target.closest('.mk')) { lastTap = null; return; }
+    const t = { x: e.clientX, y: e.clientY, at: e.timeStamp };
+    if (lastTap && t.at - lastTap.at < 320 && Math.hypot(t.x - lastTap.x, t.y - lastTap.y) < 32) {
+      lastTap = null;
+      const r = svg.getBoundingClientRect(), k = pxScale();
+      const ux = vb.cx + (t.x - r.left - r.width / 2) * k, uy = vb.cy + (t.y - r.top - r.height / 2) * k;
+      const nw = Math.max(vb.w * 0.5, BASE.w / 40), f = nw / vb.w;
+      flyTo(ux - (ux - vb.cx) * f, uy - (uy - vb.cy) * f, nw);
+    } else lastTap = t;
+  });
   svg.addEventListener('pointerup', endPtr);
+  // older iPhones announce a pinch with their own event; keep the page from zooming under the map
+  ['gesturestart', 'gesturechange'].forEach((n) => $('mapwrap').addEventListener(n, (e) => e.preventDefault()));
+  // a laptop trackpad pinch arrives as a wheel event with ctrlKey set
+  svg.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); zoomAt(Math.exp(e.deltaY * 0.01), e.clientX, e.clientY); }, { passive: false });
   svg.addEventListener('pointercancel', endPtr);
   svg.addEventListener('click', (e) => {
     if (moved) { moved = false; return; }
@@ -874,7 +933,7 @@ const DATA = {"geo":{"view":{"x":40,"y":40,"w":900,"h":1282.9},"counties":[{"nam
     render();
     const d = panel.querySelector('.row[aria-expanded="true"]');
     if (d) {
-      if (window.matchMedia('(max-width: 900px)').matches) d.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if (PHONE.matches) { if (pan !== 'map') d.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
       else panel.scrollTo({ top: panel.scrollTop + d.getBoundingClientRect().top - panel.getBoundingClientRect().top - 6, behavior: 'smooth' });
     }
   }
